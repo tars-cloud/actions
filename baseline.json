@@ -2637,6 +2637,15 @@
       "line": 37
     },
     {
+      "coverage": 100.0,
+      "crap": 7.0,
+      "crate": "tact",
+      "cyclomatic": 7.0,
+      "file": "crates/tact/src/checks/cache.rs",
+      "function": "assert_untrusted_configs",
+      "line": 231
+    },
+    {
       "coverage": 92.64705882352942,
       "crap": 10.039754223488703,
       "crate": "tact",
@@ -2683,27 +2692,27 @@
       "cyclomatic": 13.0,
       "file": "crates/tact/src/checks/cache.rs",
       "function": "discovery",
-      "line": 205,
+      "line": 298,
       "uncovered": [
         {
-          "end": 228,
-          "start": 228
+          "end": 321,
+          "start": 321
         },
         {
-          "end": 238,
-          "start": 238
+          "end": 331,
+          "start": 331
         },
         {
-          "end": 250,
-          "start": 250
+          "end": 343,
+          "start": 343
         }
       ]
     },
     {
       "coverage": 100.0,
-      "crap": 5.0,
+      "crap": 7.0,
       "crate": "tact",
-      "cyclomatic": 5.0,
+      "cyclomatic": 7.0,
       "file": "crates/tact/src/checks/cache.rs",
       "function": "fork",
       "line": 172
@@ -2730,11 +2739,11 @@
       "cyclomatic": 16.0,
       "file": "crates/tact/src/checks/cache.rs",
       "function": "paths",
-      "line": 297,
+      "line": 390,
       "uncovered": [
         {
-          "end": 363,
-          "start": 363
+          "end": 456,
+          "start": 456
         }
       ]
     },
@@ -2745,15 +2754,15 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/checks/cache.rs",
       "function": "platform",
-      "line": 185,
+      "line": 278,
       "uncovered": [
         {
-          "end": 194,
-          "start": 194
+          "end": 287,
+          "start": 287
         },
         {
-          "end": 201,
-          "start": 201
+          "end": 294,
+          "start": 294
         }
       ]
     },
@@ -2797,29 +2806,53 @@
       "cyclomatic": 14.0,
       "file": "crates/tact/src/checks/cache.rs",
       "function": "selection",
-      "line": 254,
+      "line": 347,
       "uncovered": [
         {
-          "end": 261,
-          "start": 261
+          "end": 354,
+          "start": 354
         },
         {
-          "end": 271,
-          "start": 271
+          "end": 364,
+          "start": 364
         },
         {
-          "end": 277,
-          "start": 277
+          "end": 370,
+          "start": 370
         },
         {
-          "end": 286,
-          "start": 286
+          "end": 379,
+          "start": 379
         },
         {
-          "end": 291,
-          "start": 291
+          "end": 384,
+          "start": 384
         }
       ]
+    },
+    {
+      "coverage": 94.44444444444444,
+      "crap": 5.004286694101509,
+      "crate": "tact",
+      "cyclomatic": 5.0,
+      "file": "crates/tact/src/checks/cache.rs",
+      "function": "trusted_self_hosted_pr",
+      "line": 257,
+      "uncovered": [
+        {
+          "end": 269,
+          "start": 269
+        }
+      ]
+    },
+    {
+      "coverage": 100.0,
+      "crap": 3.0,
+      "crate": "tact",
+      "cyclomatic": 3.0,
+      "file": "crates/tact/src/checks/cache.rs",
+      "function": "untrusted_self_hosted",
+      "line": 187
     },
     {
       "coverage": 87.5,
@@ -3527,27 +3560,27 @@
       "cyclomatic": 7.0,
       "file": "crates/tact/src/checks/consumer_setup.rs",
       "function": "contracts",
-      "line": 154,
+      "line": 155,
       "uncovered": [
         {
-          "end": 167,
-          "start": 167
+          "end": 168,
+          "start": 168
         },
         {
-          "end": 171,
-          "start": 171
+          "end": 172,
+          "start": 172
         },
         {
-          "end": 176,
-          "start": 176
+          "end": 177,
+          "start": 177
         },
         {
-          "end": 188,
-          "start": 188
+          "end": 189,
+          "start": 189
         },
         {
-          "end": 202,
-          "start": 202
+          "end": 203,
+          "start": 203
         }
       ]
     },
@@ -3558,27 +3591,27 @@
       "cyclomatic": 5.0,
       "file": "crates/tact/src/checks/consumer_setup.rs",
       "function": "policies",
-      "line": 104,
+      "line": 105,
       "uncovered": [
         {
-          "end": 121,
-          "start": 121
+          "end": 122,
+          "start": 122
         },
         {
-          "end": 131,
-          "start": 131
+          "end": 132,
+          "start": 132
         },
         {
-          "end": 140,
-          "start": 140
+          "end": 141,
+          "start": 141
         },
         {
-          "end": 144,
-          "start": 144
+          "end": 145,
+          "start": 145
         },
         {
-          "end": 149,
-          "start": 149
+          "end": 150,
+          "start": 150
         }
       ]
     },
@@ -3589,11 +3622,11 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/checks/consumer_setup.rs",
       "function": "run",
-      "line": 208
+      "line": 209
     },
     {
-      "coverage": 81.57894736842105,
-      "crap": 6.2250328036156874,
+      "coverage": 82.05128205128204,
+      "crap": 6.208162646032469,
       "crate": "tact",
       "cyclomatic": 6.0,
       "file": "crates/tact/src/checks/consumer_setup.rs",
@@ -3601,32 +3634,32 @@
       "line": 52,
       "uncovered": [
         {
-          "end": 67,
-          "start": 67
+          "end": 68,
+          "start": 68
         },
         {
-          "end": 71,
-          "start": 71
+          "end": 72,
+          "start": 72
         },
         {
-          "end": 75,
-          "start": 75
+          "end": 76,
+          "start": 76
         },
         {
-          "end": 81,
-          "start": 81
+          "end": 82,
+          "start": 82
         },
         {
-          "end": 86,
-          "start": 86
+          "end": 87,
+          "start": 87
         },
         {
-          "end": 94,
-          "start": 94
+          "end": 95,
+          "start": 95
         },
         {
-          "end": 98,
-          "start": 98
+          "end": 99,
+          "start": 99
         }
       ]
     },
@@ -5406,13 +5439,28 @@
       "line": 576
     },
     {
+      "coverage": 95.83333333333334,
+      "crap": 6.002604166666667,
+      "crate": "tact",
+      "cyclomatic": 6.0,
+      "file": "crates/tact/src/checks/workflows/cache_wiring.rs",
+      "function": "check_cache_plan_context",
+      "line": 72,
+      "uncovered": [
+        {
+          "end": 93,
+          "start": 93
+        }
+      ]
+    },
+    {
       "coverage": 100.0,
       "crap": 6.0,
       "crate": "tact",
       "cyclomatic": 6.0,
       "file": "crates/tact/src/checks/workflows/cache_wiring.rs",
       "function": "check_calls",
-      "line": 110
+      "line": 137
     },
     {
       "coverage": 94.11764705882352,
@@ -5421,15 +5469,15 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/checks/workflows/cache_wiring.rs",
       "function": "check_restore",
-      "line": 72,
+      "line": 99,
       "uncovered": [
         {
-          "end": 88,
-          "start": 88
+          "end": 115,
+          "start": 115
         },
         {
-          "end": 104,
-          "start": 104
+          "end": 131,
+          "start": 131
         }
       ]
     },
@@ -5440,11 +5488,11 @@
       "cyclomatic": 3.0,
       "file": "crates/tact/src/checks/workflows/cache_wiring.rs",
       "function": "check_secrets",
-      "line": 124,
+      "line": 151,
       "uncovered": [
         {
-          "end": 132,
-          "start": 131
+          "end": 159,
+          "start": 158
         }
       ]
     },
