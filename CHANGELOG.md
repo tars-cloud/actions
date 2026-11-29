@@ -2,7 +2,21 @@
 
 # Changelog
 
-## [v4.0.0](https://github.com/tars-cloud/actions/compare/v3.15.0...289704a91b995284e16a2416233dc64ae6c563d4) (2026-11-25)
+## [v4.1.0](https://github.com/tars-cloud/actions/compare/v4.0.0...3f32ab37d40740e2110da54e040238b998d03379) (2026-11-30)
+
+### Features
+
+- **cargo-crap:** allow cargo-crap 0.6.0+ and update Rust dependencies (#307)
+  ([b65917c](https://github.com/tars-cloud/actions/commit/b65917c44492ed72a8d55f03cb177a557abe3f04)),
+  closes [#307](https://github.com/tars-cloud/actions/issues/307)
+
+### Fixes
+
+- **setup-cache:** use github backend for untrusted self-hosted runs (#309)
+  ([75f3788](https://github.com/tars-cloud/actions/commit/75f3788220f98050ee9dbef6df32246b811cfa8d)),
+  closes [#309](https://github.com/tars-cloud/actions/issues/309)
+
+## [v4.0.0](https://github.com/tars-cloud/actions/compare/v3.15.0...v4.0.0) (2026-11-25)
 
 ### Features
 
