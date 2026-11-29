@@ -57,8 +57,8 @@ fn safe_relative(path: &Path) -> Result<()> {
 fn validate_tool_version(version: &str) -> Result<()> {
     let parsed = semver::Version::parse(version).context("invalid cargo-crap version")?;
     ensure!(
-        parsed.major == 0 && matches!(parsed.minor, 6 | 7 | 9) && parsed.pre.is_empty(),
-        "Analysis contract v1 supports stable cargo-crap 0.6.x, 0.7.x and 0.9.x releases; found {version}"
+        (parsed.major > 0 || parsed.minor >= 6) && parsed.pre.is_empty(),
+        "Analysis contract v1 supports stable cargo-crap 0.6.0 or newer; found {version}"
     );
     Ok(())
 }
@@ -1709,7 +1709,10 @@ mod tests {
 
     #[test]
     fn resolves_supported_release_lines() {
-        for version in ["0.6.0", "0.6.2", "0.7.0", "0.7.12", "0.9.0", "0.9.12"] {
+        for version in [
+            "0.6.0", "0.6.2", "0.7.0", "0.7.12", "0.8.0", "0.9.0", "0.9.12", "0.10.0", "1.0.0",
+            "2.0.0",
+        ] {
             let mut metadata = tool_metadata();
             metadata["packages"][0]["version"] = json!(version);
             assert_eq!(locked_tool_version(&metadata).unwrap(), version);
@@ -1730,11 +1733,10 @@ mod tests {
         let mut metadata = tool_metadata();
         for version in [
             "0.5.9",
-            "0.8.0",
-            "0.10.0",
-            "1.0.0",
-            "2.0.0",
+            "0.6.0-rc.1",
             "0.9.0-rc.1",
+            "0.10.0-rc.1",
+            "1.0.0-rc.1",
             "invalid",
         ] {
             metadata["packages"][0]["version"] = json!(version);
@@ -1835,7 +1837,9 @@ mod tests {
     fn smoke_requires_nonempty_matching_supported_report() {
         let valid = json!({"version":"0.6.1","entries":[{"file":"src/lib.rs","function":"choose","line":1,"cyclomatic":2.0,"coverage":100.0,"crap":2.0}],"diagnostics":{"analyzed_files":1,"lcov_files":1,"matched_files":1,"source_only":{"count":0,"examples":[]},"lcov_only":{"count":0,"examples":[]}}});
         validate(&valid, false).unwrap();
-        for version in ["0.6.0", "0.6.2", "0.7.0", "0.7.12", "0.9.0", "0.9.12"] {
+        for version in [
+            "0.6.0", "0.6.2", "0.7.0", "0.7.12", "0.8.0", "0.9.0", "0.9.12", "0.10.0", "1.0.0",
+        ] {
             let mut supported = valid.clone();
             supported["version"] = json!(version);
             validate(&supported, false).unwrap();
@@ -1843,9 +1847,11 @@ mod tests {
         let mut no_overlap = valid.clone();
         no_overlap["diagnostics"]["matched_files"] = json!(0);
         assert!(validate(&no_overlap, false).is_err());
-        let mut unsupported = valid;
-        unsupported["version"] = json!("0.8.0");
-        assert!(validate(&unsupported, false).is_err());
+        for version in ["0.5.9", "0.10.0-rc.1"] {
+            let mut unsupported = valid.clone();
+            unsupported["version"] = json!(version);
+            assert!(validate(&unsupported, false).is_err(), "{version}");
+        }
     }
 
     #[test]
@@ -1868,6 +1874,59 @@ mod tests {
         report["duplicate_groups"][0]["status"] = json!("grown");
         assert!(validate(&report, true).is_err());
         report["duplicate_groups"][0]["grown_from"] = json!(2);
+        validate(&report, true).unwrap();
+    }
+
+    #[test]
+    fn structural_signals_and_reasons_validate_in_v0_10_reports() {
+        let signals = json!({
+            "nesting": 2,
+            "lines": 18,
+            "bumps": 1,
+            "bool_ops": 1,
+            "stubs": 0,
+            "panics": 0
+        });
+        let mut report = json!({
+            "version": "0.10.0",
+            "entries": [{
+                "file": "src/lib.rs",
+                "function": "choose",
+                "line": 1,
+                "cyclomatic": 2.0,
+                "coverage": 100.0,
+                "crap": 2.0,
+                "signals": signals
+            }],
+            "diagnostics": {
+                "analyzed_files": 1,
+                "lcov_files": 1,
+                "matched_files": 1,
+                "source_only": {"count": 0, "examples": []},
+                "lcov_only": {"count": 0, "examples": []}
+            }
+        });
+        validate(&report, false).unwrap();
+        report["removed"] = json!([]);
+        report["entries"][0]["baseline_crap"] = json!(2.0);
+        report["entries"][0]["delta"] = json!(0.0);
+        report["entries"][0]["status"] = json!("unchanged");
+        report["entries"][0]["baseline_signals"] = json!({
+            "nesting": 1,
+            "lines": 15,
+            "bumps": 0,
+            "bool_ops": 1,
+            "stubs": 0,
+            "panics": 0
+        });
+        report["entries"][0]["reasons"] = json!([{
+            "signal": "nesting",
+            "value": 2,
+            "baseline": 1,
+            "gating": true,
+            "action": "flatten-nesting",
+            "spans": [{"start": 4, "end": 12}]
+        }]);
         validate(&report, true).unwrap();
     }
 
