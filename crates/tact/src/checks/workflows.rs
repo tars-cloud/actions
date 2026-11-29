@@ -856,20 +856,7 @@ fn rust_releases(root: &Path) -> Result<()> {
                         && token["if"] == "env.RELEASE_APP_CONFIGURED == 'true'",
                     "attempt App authentication whenever any publication credential is supplied"
                 );
-                ensure!(
-                    token["uses"]
-                        == "actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510"
-                        && token["with"]["client-id"] == "${{ secrets.client-id }}"
-                        && token["with"]["private-key"] == "${{ secrets.app-private-key }}"
-                        && token["with"]["permission-contents"] == "write"
-                        && token["with"]["permission-workflows"] == "write"
-                        && token["with"]
-                            .as_object()
-                            .context("publication token inputs")?
-                            .len()
-                            == 4,
-                    "mint the publication token for the current repository with Contents and Workflows write only"
-                );
+                check_publication_token(token)?;
                 ensure!(
                     release["with"]["github-token"]
                         == "${{ steps.create_app_token.outputs.token || github.token }}"
@@ -1168,9 +1155,65 @@ fn clean_profile(
     Ok(())
 }
 
+fn check_publication_token(token: &Value) -> Result<()> {
+    ensure!(
+        token["uses"].as_str().is_some_and(|reference| {
+            super::metadata::pinned_upstream(reference)
+                && reference.starts_with("actions/create-github-app-token@")
+        }) && token["with"]["client-id"] == "${{ secrets.client-id }}"
+            && token["with"]["private-key"] == "${{ secrets.app-private-key }}"
+            && token["with"]["permission-contents"] == "write"
+            && token["with"]["permission-workflows"] == "write"
+            && token["with"]
+                .as_object()
+                .context("publication token inputs")?
+                .len()
+                == 4,
+        "mint the publication token for the current repository with Contents and Workflows write only"
+    );
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn publication_token_accepts_updated_pinned_sha_and_rejects_invalid_references() {
+        let valid_with = json!({
+            "client-id": "${{ secrets.client-id }}",
+            "private-key": "${{ secrets.app-private-key }}",
+            "permission-contents": "write",
+            "permission-workflows": "write"
+        });
+        for revision in [
+            "64ab729a6294000f5aa4a4bc0b73d1f32bc45510",
+            "f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc",
+        ] {
+            let step = json!({
+                "uses": format!("actions/create-github-app-token@{revision}"),
+                "with": valid_with
+            });
+            assert!(check_publication_token(&step).is_ok(), "{revision}");
+        }
+        for invalid in [
+            json!({"uses": "actions/create-github-app-token@v3", "with": valid_with}),
+            json!({"uses": "actions/create-github-app-token@f418cff", "with": valid_with}),
+            json!({"uses": "actions/checkout@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc", "with": valid_with}),
+            json!({
+                "uses": "actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc",
+                "with": {
+                    "client-id": "${{ secrets.client-id }}",
+                    "private-key": "${{ secrets.app-private-key }}",
+                    "permission-contents": "write",
+                    "permission-workflows": "write",
+                    "repositories": "other"
+                }
+            }),
+        ] {
+            assert!(check_publication_token(&invalid).is_err(), "{invalid}");
+        }
+    }
 
     #[test]
     fn workflow_calls_reject_unknown_missing_and_mistyped_inputs() {
