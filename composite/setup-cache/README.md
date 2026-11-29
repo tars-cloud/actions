@@ -20,7 +20,7 @@ revision, but never installs devenv, enters a project shell or runs package mana
 ```
 
 GitHub-hosted runners use GitHub storage and may omit S3 inputs.
-Self-hosted runners require complete S3 configuration when archives are enabled.
+Trusted self-hosted runs require complete S3 configuration when archives are enabled.
 The action cannot read secrets from its hosting repository; callers supply their own configuration.
 
 ## Nix environment caching
@@ -128,19 +128,20 @@ Trivy keys rotate daily in UTC, with compatible fallback; normal Trivy database 
 
 ## Storage and trust policy
 
-Fork PRs always select official GitHub cache storage, ignoring even incomplete S3 inputs. Fork identity compares the PR
-head repository with the consuming repository, including PR-bearing events such as pull_request_target. This does not
-make checking out untrusted code in a privileged workflow safe. Consumers must withhold private S3 credentials from fork
-jobs.
+Untrusted runs always select official GitHub cache storage, ignoring absent, incomplete or supplied S3 inputs.
+Untrusted runs include fork PRs, Dependabot runs (`dependabot[bot]` actor or PR author) and `pull_request_target` runs.
+Fork identity compares the PR head repository with the consuming repository, including deleted fork repositories and PR-bearing events such as `pull_request_target`.
+This does not make checking out untrusted code in a privileged workflow safe.
+Consumers must withhold private S3 credentials from untrusted jobs.
 
-For other jobs, `runner.environment` selects the backend:
+For trusted jobs, `runner.environment` selects the backend:
 
 - Self-hosted: S3-compatible storage through RunsOn cache; all required S3 inputs must be supplied.
 - GitHub-hosted: official GitHub cache storage, ignoring S3 inputs.
 
-Self-hosted jobs with missing S3 configuration fail before restoration instead of silently using GitHub storage.
+Trusted self-hosted jobs with missing S3 configuration fail before restoration instead of silently using GitHub storage.
 Explicit `tools: none` disables archive transport and does not require S3 credentials.
-The fork policy above continues to withhold private storage credentials.
+The untrusted-run policy above continues to withhold private storage credentials.
 
 Required S3 inputs are `s3-endpoint`, `s3-bucket`, `s3-region`, `s3-access-key` and `s3-secret-key`. There is no
 implicit signing region; supply the region expected by your endpoint. `s3-session-token` is optional for temporary

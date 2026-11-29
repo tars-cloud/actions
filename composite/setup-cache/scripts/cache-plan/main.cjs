@@ -35,11 +35,17 @@ function policy(config, context) {
   }
   if (!["github-hosted", "self-hosted"].includes(context.runner)) throw new Error("Unknown runner.environment.");
   const fork = Boolean(
-    context.headRepository && context.headRepository.toLowerCase() !== context.repository.toLowerCase(),
+    (context.pr && !context.headRepository) ||
+    (context.headRepository && context.headRepository.toLowerCase() !== context.repository.toLowerCase()),
   );
+  const trusted =
+    !fork &&
+    context.eventName !== "pull_request_target" &&
+    context.actor?.toLowerCase() !== "dependabot[bot]" &&
+    context.prAuthor?.toLowerCase() !== "dependabot[bot]";
   const fields = ["s3-endpoint", "s3-bucket", "s3-region", "s3-access-key", "s3-secret-key"];
   let backend = "github";
-  if (!fork && context.runner === "self-hosted") {
+  if (trusted && context.runner === "self-hosted") {
     backend = "s3";
     if (config.tools?.trim() !== "none") {
       const missing = fields.filter((key) => !config[key]);
@@ -54,7 +60,7 @@ function policy(config, context) {
       truth(config["s3-force-path-style"] || "true", "s3-force-path-style");
     }
   }
-  return { backend, fork };
+  return { backend, fork, trusted };
 }
 
 function discover(root, patterns) {
@@ -288,7 +294,7 @@ if (require.main === module) {
     for (const [key, value] of Object.entries(plan.exports)) writeValue(process.env.GITHUB_ENV, key, value);
     for (const reason of plan.reasons)
       console.log(`::notice::${reason.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
-    console.log(`Archive backend: ${plan.backend}; fork: ${plan.fork}.`);
+    console.log(`Archive backend: ${plan.backend}; fork: ${plan.fork}; trusted: ${plan.trusted}.`);
   } catch (error) {
     console.error(`::error::${error.message.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A")}`);
     process.exitCode = 1;
