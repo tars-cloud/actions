@@ -228,8 +228,10 @@ jobs:
         env:
           BACKEND: ${{ steps.run_remote_consumer.outputs.backend }}
           EXPECTED_BACKEND:
-            ${{ runner.environment == 'self-hosted' && (github.event_name != 'pull_request' ||
-            github.event.pull_request.head.repo.full_name == github.repository) && 's3' || 'github' }}
+            ${{ runner.environment == 'self-hosted' && github.event_name != 'pull_request_target' && github.actor !=
+            'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login !=
+            'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)) && 's3' ||
+            'github' }}
           TOOLS: ${{ steps.run_remote_consumer.outputs.tools }}
           NESTED_RESULT: ${{ fromJSON(steps.run_remote_consumer.outputs.result || '{}').nested }}
           MEASURED_SYSTEM: ${{ fromJSON(steps.run_remote_consumer.outputs.result || '{}').system }}
@@ -672,8 +674,10 @@ jobs:
         env:
           BACKEND: ${{ steps.restore_cache.outputs.backend }}
           EXPECTED_BACKEND:
-            ${{ runner.environment == 'self-hosted' && (github.event_name != 'pull_request' ||
-            github.event.pull_request.head.repo.full_name == github.repository) && 's3' || 'github' }}
+            ${{ runner.environment == 'self-hosted' && github.event_name != 'pull_request_target' && github.actor !=
+            'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login !=
+            'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)) && 's3' ||
+            'github' }}
           CARGO: ${{ steps.restore_cache.outputs.cargo-hit }}
           CARGO_STATUS: ${{ steps.restore_cache.outputs.cargo-status }}
           CARGO_TARGET: ${{ steps.restore_cache.outputs.cargo-target-hit }}
@@ -794,8 +798,10 @@ jobs:
         env:
           BACKEND: ${{ steps.restore_cache.outputs.backend }}
           EXPECTED_BACKEND:
-            ${{ runner.environment == 'self-hosted' && (github.event_name != 'pull_request' ||
-            github.event.pull_request.head.repo.full_name == github.repository) && 's3' || 'github' }}
+            ${{ runner.environment == 'self-hosted' && github.event_name != 'pull_request_target' && github.actor !=
+            'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login !=
+            'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)) && 's3' ||
+            'github' }}
           CARGO: ${{ steps.restore_cache.outputs.cargo-hit }}
           CARGO_STATUS: ${{ steps.restore_cache.outputs.cargo-status }}
           CARGO_TARGET: ${{ steps.restore_cache.outputs.cargo-target-hit }}

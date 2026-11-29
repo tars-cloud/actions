@@ -178,7 +178,100 @@ fn fork(f: &Fixture) -> Result<()> {
         )?;
         same(&p["backend"], &json!("github"), "fork backend")?;
         same(&p["fork"], &json!(true), "fork detection")?;
+        same(&p["trusted"], &json!(false), "fork trust")?;
     }
+    untrusted_self_hosted(f)?;
+    trusted_self_hosted_pr(f)
+}
+
+fn untrusted_self_hosted(f: &Fixture) -> Result<()> {
+    let cases = [
+        (
+            "deleted fork PR",
+            json!({"runner":"self-hosted","pr":7,"headRepository":null,"eventName":"pull_request","actor":"contributor","prAuthor":"contributor"}),
+            true,
+        ),
+        (
+            "dependabot PR",
+            json!({"runner":"self-hosted","pr":66,"headRepository":"example/project","eventName":"pull_request","actor":"dependabot[bot]","prAuthor":"dependabot[bot]"}),
+            false,
+        ),
+        (
+            "dependabot actor on PR",
+            json!({"runner":"self-hosted","pr":66,"headRepository":"example/project","eventName":"pull_request","actor":"dependabot[bot]","prAuthor":"developer"}),
+            false,
+        ),
+        (
+            "dependabot PR rerun by developer",
+            json!({"runner":"self-hosted","pr":66,"headRepository":"example/project","eventName":"pull_request","actor":"developer","prAuthor":"dependabot[bot]"}),
+            false,
+        ),
+        (
+            "mixed-case dependabot actor",
+            json!({"runner":"self-hosted","pr":66,"headRepository":"example/project","eventName":"pull_request","actor":"Dependabot[bot]","prAuthor":"developer"}),
+            false,
+        ),
+        (
+            "dependabot push",
+            json!({"runner":"self-hosted","eventName":"push","actor":"dependabot[bot]"}),
+            false,
+        ),
+        (
+            "pull_request_target",
+            json!({"runner":"self-hosted","pr":12,"headRepository":"example/project","eventName":"pull_request_target","actor":"developer","prAuthor":"developer"}),
+            false,
+        ),
+    ];
+    for (label, context, expected_fork) in cases {
+        assert_untrusted_configs(f, label, &context, expected_fork)?;
+    }
+    Ok(())
+}
+
+fn assert_untrusted_configs(
+    f: &Fixture,
+    label: &str,
+    context: &Value,
+    expected_fork: bool,
+) -> Result<()> {
+    let mut full = s3();
+    merge(&mut full, json!({"tools":"cargo"}));
+    for config in [
+        json!({"tools":"cargo"}),
+        json!({"tools":"cargo","s3-bucket":"unused"}),
+        full,
+    ] {
+        let p = f.plan(config, context.clone(), json!({}))?;
+        same(&p["backend"], &json!("github"), &format!("{label} backend"))?;
+        same(
+            &p["fork"],
+            &json!(expected_fork),
+            &format!("{label} fork flag"),
+        )?;
+        same(&p["trusted"], &json!(false), &format!("{label} trust"))?;
+        same(&p["tools"], &json!(["cargo"]), &format!("{label} tools"))?;
+    }
+    Ok(())
+}
+
+fn trusted_self_hosted_pr(f: &Fixture) -> Result<()> {
+    let context = json!({
+        "runner":"self-hosted",
+        "pr":12,
+        "headRepository":"example/project",
+        "eventName":"pull_request",
+        "actor":"developer",
+        "prAuthor":"developer"
+    });
+    ensure!(
+        f.plan(json!({"tools":"cargo"}), context.clone(), json!({}))
+            .is_err(),
+        "trusted same-repo PR on self-hosted must still require S3"
+    );
+    let p = f.plan(s3(), context, json!({}))?;
+    same(&p["backend"], &json!("s3"), "trusted PR backend")?;
+    same(&p["fork"], &json!(false), "trusted PR fork flag")?;
+    same(&p["trusted"], &json!(true), "trusted PR trust")?;
     Ok(())
 }
 

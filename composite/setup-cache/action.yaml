@@ -146,9 +146,10 @@ runs:
         context:
           '{"runner":${{ toJSON(runner.environment) }},"os":${{ toJSON(runner.os) }},"arch":${{ toJSON(runner.arch)
           }},"workspace":${{ toJSON(github.workspace) }},"repository":${{ toJSON(github.repository) }},"ref":${{
-          toJSON(github.ref) }},"defaultBranch":${{ toJSON(github.event.repository.default_branch)
-          }},"headRepository":${{ toJSON(github.event.pull_request.head.repo.full_name) }},"pr":${{
-          toJSON(github.event.pull_request.number) }}}'
+          toJSON(github.ref) }},"defaultBranch":${{ toJSON(github.event.repository.default_branch) }},"eventName":${{
+          toJSON(github.event_name) }},"actor":${{ toJSON(github.actor) }},"prAuthor":${{
+          toJSON(github.event.pull_request.user.login) }},"headRepository":${{
+          toJSON(github.event.pull_request.head.repo.full_name) }},"pr":${{ toJSON(github.event.pull_request.number) }}}'
 
     - id: nix
       name: Ensure Nix Is Available

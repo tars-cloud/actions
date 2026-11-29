@@ -66,6 +66,33 @@ pub(super) fn run(root: &Path) -> Result<()> {
     ] {
         check_restore(root, name, job, checkout, cache_step, environment)?;
     }
+    check_cache_plan_context(root)
+}
+
+fn check_cache_plan_context(root: &Path) -> Result<()> {
+    let action = super::load(root, "composite/setup-cache/action.yaml")?;
+    let steps = action["runs"]["steps"]
+        .as_array()
+        .context("setup-cache steps")?;
+    let selection = steps
+        .iter()
+        .find(|step| step["id"] == "selection")
+        .context("selection step")?;
+    let context = selection["with"]["context"]
+        .as_str()
+        .context("selection context")?;
+    for expression in [
+        "github.event_name",
+        "github.actor",
+        "github.event.pull_request.user.login",
+        "github.event.pull_request.head.repo.full_name",
+        "github.event.pull_request.number",
+    ] {
+        ensure!(
+            context.contains(expression),
+            "setup-cache must forward {expression} to cache-plan"
+        );
+    }
     Ok(())
 }
 

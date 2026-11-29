@@ -55,6 +55,7 @@ fn trust(root: &Path) -> Result<()> {
         ("developer", "developer", "example/consumer", true),
         ("developer", "developer", "EXAMPLE/Consumer", true),
         ("dependabot[bot]", "developer", "example/consumer", false),
+        ("Dependabot[bot]", "developer", "example/consumer", false),
         ("developer", "dependabot[bot]", "example/consumer", false),
         ("developer", "contributor", "fork/consumer", false),
     ] {

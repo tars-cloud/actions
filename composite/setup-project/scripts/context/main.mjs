@@ -12,8 +12,8 @@ function resolve() {
     const pr = event.pull_request;
     const trusted =
       process.env.GITHUB_EVENT_NAME !== "pull_request_target" &&
-      process.env.GITHUB_ACTOR !== "dependabot[bot]" &&
-      pr?.user?.login !== "dependabot[bot]" &&
+      process.env.GITHUB_ACTOR?.toLowerCase() !== "dependabot[bot]" &&
+      pr?.user?.login?.toLowerCase() !== "dependabot[bot]" &&
       (!pr || pr.head?.repo?.full_name?.toLowerCase() === repository.toLowerCase());
     output("trusted", trusted);
     const repositories = JSON.parse(input("dependency-repositories") || "[]");
