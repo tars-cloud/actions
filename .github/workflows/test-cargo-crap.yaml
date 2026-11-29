@@ -95,20 +95,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
+        architecture:
+          - AMD64
+          - ARM64
         type:
           - devenv
           - flakes
         merge-policy:
           - any
           - all
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
     env:
       TARS_ACTIONS_ROOT: ${{ github.workspace }}
       CI: "true"
@@ -211,14 +206,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
     uses: ./.github/workflows/cargo-crap.yaml
     secrets: inherit
     with:

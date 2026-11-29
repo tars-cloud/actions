@@ -94,7 +94,8 @@ They validate foreign execution and do not install QEMU or change the host confi
 Selecting an AMD64 runner alone does not make arbitrary job steps run as ARM64.
 Steps outside the selected environment still execute on the runner's native architecture.
 
-To return to native ARM64, unset `TARS_CLOUD_RUNNER_ARM64` while keeping the self-hosted type.
+To switch to native ARM64 runners in the same runner group, change only `TARS_CLOUD_RUNNER_ARM64` to `{"group":"enterprise/tars-cloud","labels":["linux","arm64"]}` while keeping `TARS_CLOUD_RUNNER_TYPE` set to `self-hosted`.
+To use the ungrouped default native labels `["self-hosted","linux","ARM64"]`, unset `TARS_CLOUD_RUNNER_ARM64` instead.
 Jobs then wait for a matching native ARM64 runner rather than choosing AMD64 or SaaS.
 To use hosted defaults for both architectures, set only `TARS_CLOUD_RUNNER_TYPE` to `saas`, or leave all three variables unset.
 

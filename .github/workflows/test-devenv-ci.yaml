@@ -31,17 +31,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
+        architecture:
+          - AMD64
+          - ARM64
         type:
           - devenv
           - flakes
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
     uses: ./.github/workflows/devenv-ci.yaml
     with:
       debug: true

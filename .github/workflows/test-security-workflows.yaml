@@ -38,14 +38,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
     uses: ./.github/workflows/trivy.yaml
     secrets: inherit
     with:
@@ -56,7 +51,7 @@ jobs:
       config-file: tests/fixtures/flakes/trivy-report.yaml
       gate-config-file: tests/fixtures/flakes/trivy-gate.yaml
       scan-path: tests/fixtures/flakes
-      sarif-category: trivy-direct-${{ matrix.runner }}
+      sarif-category: trivy-direct-${{ matrix.architecture }}
 
   # -------------------------------------------------
   # Trivy - Flake
@@ -66,14 +61,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
     uses: ./.github/workflows/trivy.yaml
     secrets: inherit
     with:
@@ -83,7 +73,7 @@ jobs:
       type: flakes
       working-directory: tests/fixtures/flakes
       flake-shell: .#named
-      sarif-category: trivy-flakes-${{ matrix.runner }}
+      sarif-category: trivy-flakes-${{ matrix.architecture }}
 
   # -------------------------------------------------
   # CodeQL Analysis
@@ -93,14 +83,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
     uses: ./.github/workflows/codeql.yaml
     secrets: inherit
     with:
@@ -127,14 +112,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
     uses: ./.github/workflows/codeql.yaml
     secrets: inherit
     with:
