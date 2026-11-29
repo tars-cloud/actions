@@ -26,7 +26,7 @@ Use the [reusable workflow](../../workflows/cargo-crap/README.md) for exact base
 
 The action checks declared tools (`cargo-llvm-cov` and `llvm-tools`), verifies a small instrumented fixture, and runs the project tests in disposable source checkouts.
 It reuses `cargo-crap` from the selected environment or installs the exact crates.io version declared and resolved in the project's `Cargo.lock` into an action-owned temporary directory.
-Stable `cargo-crap` 0.6.x, 0.7.x and 0.9.x releases are supported; prereleases and other release lines are rejected.
+Stable `cargo-crap` 0.6.0 and newer releases are supported; older versions and prereleases are rejected.
 CLI smoke checks and JSON schema validation remain required, and the exact tool version remains part of baseline compatibility.
 Direct Nix Cargo is supported without rustup.
 It uses the selected environment for both revisions, including when the baseline predates the coverage dependencies.
