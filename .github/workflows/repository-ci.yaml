@@ -74,17 +74,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
+        architecture:
+          - AMD64
+          - ARM64
         type:
           - devenv
           - flakes
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
     uses: ./.github/workflows/devenv-update.yaml
     with:
       debug: ${{ inputs.debug || false }}
@@ -113,14 +108,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
     uses: ./.github/workflows/rust-release-candidate.yaml
     with:
       debug: ${{ inputs.debug || false }}
@@ -157,14 +147,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
     steps:
       - id: validate_runner
         name: Validate Runner Configuration
@@ -262,14 +247,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
     steps:
       - id: validate_runner
         name: Validate Runner Configuration
@@ -469,14 +449,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
         shell:
           - default
           - named
@@ -561,7 +536,7 @@ jobs:
           SELECTED_SHELL: ${{ matrix.shell }}
           SETUP_SYSTEM: ${{ steps.set_up_devenv.outputs.system }}
           DEVENV_VERSION: ${{ steps.set_up_devenv.outputs.devenv-version }}
-          SELECTED_SYSTEM: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'aarch64-linux' || 'x86_64-linux' }}
+          SELECTED_SYSTEM: ${{ matrix.architecture == 'ARM64' && 'aarch64-linux' || 'x86_64-linux' }}
 
       - id: verify_result
         name: Read the Selected Flake Result Through the Public Composite
@@ -569,7 +544,7 @@ jobs:
           RESULT_SHELL: ${{ fromJSON(steps.verify_shell.outputs.result || '{}').shell }}
           RESULT_SYSTEM: ${{ fromJSON(steps.verify_shell.outputs.result || '{}').system }}
           EXPECTED_SHELL: ${{ matrix.shell }}
-          EXPECTED_SYSTEM: ${{ matrix.runner == 'ubuntu-24.04-arm' && 'aarch64-linux' || 'x86_64-linux' }}
+          EXPECTED_SYSTEM: ${{ matrix.architecture == 'ARM64' && 'aarch64-linux' || 'x86_64-linux' }}
         run: |-
           test "$RESULT_SHELL" = "$EXPECTED_SHELL"
           test "$RESULT_SYSTEM" = "$EXPECTED_SYSTEM"
@@ -588,14 +563,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
     steps:
       - id: validate_runner
         name: Validate Runner Configuration
@@ -712,14 +682,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner:
-          - ubuntu-24.04
-          - ubuntu-24.04-arm
-        include:
-          - runner: ubuntu-24.04
-            architecture: AMD64
-          - runner: ubuntu-24.04-arm
-            architecture: ARM64
+        architecture:
+          - AMD64
+          - ARM64
     steps:
       - id: validate_runner
         name: Validate Runner Configuration

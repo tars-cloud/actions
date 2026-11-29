@@ -172,7 +172,8 @@ pub(crate) fn contracts(root: &Path) -> Result<()> {
     );
     let matrix = &tests["jobs"]["native"]["strategy"]["matrix"];
     ensure!(
-        matrix["runner"] == json!(["ubuntu-24.04", "ubuntu-24.04-arm"])
+        matrix["architecture"] == json!(["AMD64", "ARM64"])
+            && matrix.get("runner").is_none()
             && matrix["type"] == json!(["devenv", "flakes"])
             && matrix["merge-policy"] == json!(["any", "all"])
             && matrix.get("backend").is_none()

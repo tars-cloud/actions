@@ -236,7 +236,8 @@ fn repository_ci(root: &Path) -> Result<()> {
             );
         } else {
             ensure!(
-                job["strategy"]["matrix"]["runner"] == json!(["ubuntu-24.04", "ubuntu-24.04-arm"]),
+                job["strategy"]["matrix"]["architecture"] == json!(["AMD64", "ARM64"])
+                    && job["strategy"]["matrix"].get("runner").is_none(),
                 "native architecture matrix: {name}"
             );
         }
