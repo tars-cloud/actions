@@ -3,6 +3,7 @@
 version: 1
 mirrors:
   retention-days: 3
+  timeout-seconds: 2700
   packages:
     - name: trivy-db
       kind: oci

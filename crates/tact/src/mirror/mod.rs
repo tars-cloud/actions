@@ -94,54 +94,81 @@ fn resolve(tools: &mut impl Tools, reference: &str, local: bool) -> Result<Strin
     Ok(digest(&value)?.to_owned())
 }
 
-fn download(tools: &mut impl Tools, package: &Package, work: &Path) -> Result<(String, String)> {
+enum Fetch {
+    UpToDate(String),
+    Downloaded { local: String, digest: String },
+}
+
+fn published(tools: &mut impl Tools, package: &Package, expected: &str) -> bool {
+    package.tags.iter().all(|tag| {
+        resolve(tools, &format!("{}:{tag}", package.destination), false)
+            .is_ok_and(|digest| digest == expected)
+    })
+}
+
+fn download(tools: &mut impl Tools, package: &Package, work: &Path) -> Result<Fetch> {
     for (index, source) in package.sources.iter().enumerate() {
         let local = format!(
             "{}:artifact",
             work.join(format!("source-{index}")).display()
         );
         println!("{}: trying {source}", package.name);
-        let attempt = (|| -> Result<String> {
-            let expected = resolve(tools, source, false)?;
-            tools.run(
-                "oras",
-                &[
-                    "cp".into(),
-                    "--to-oci-layout".into(),
-                    "--no-tty".into(),
-                    pinned(source, &expected),
-                    local.clone(),
-                ],
-            )?;
+        let attempt = (|| -> Result<Fetch> {
+            let expected = resolve(tools, source, false).context("resolve source")?;
+            if published(tools, package, &expected) {
+                return Ok(Fetch::UpToDate(expected));
+            }
+            tools
+                .run(
+                    "oras",
+                    &[
+                        "cp".into(),
+                        "--to-oci-layout".into(),
+                        "--no-tty".into(),
+                        pinned(source, &expected),
+                        local.clone(),
+                    ],
+                )
+                .context("download to local layout")?;
             ensure!(
-                resolve(tools, &local, true)? == expected,
+                resolve(tools, &local, true).context("verify local manifest")? == expected,
                 "downloaded manifest digest mismatch"
             );
-            Ok(expected)
+            Ok(Fetch::Downloaded {
+                local,
+                digest: expected,
+            })
         })();
         match attempt {
-            Ok(digest) => return Ok((local, digest)),
+            Ok(fetch) => return Ok(fetch),
             Err(error) => eprintln!("{}: source failed: {error:#}", package.name),
         }
     }
     bail!("all sources failed; existing public tags preserved")
 }
 
-fn sync(tools: &mut impl Tools, package: &Package, work: &Path, now: u64, days: u64) -> Result<()> {
-    let (local, digest) = download(tools, package, work)?;
+fn publish(
+    tools: &mut impl Tools,
+    package: &Package,
+    local: String,
+    digest: &str,
+    now: u64,
+) -> Result<BTreeSet<u64>> {
     let staging = format!("{}:tact-staging", package.destination);
-    tools.run(
-        "oras",
-        &[
-            "cp".into(),
-            "--from-oci-layout".into(),
-            "--no-tty".into(),
-            local,
-            staging.clone(),
-        ],
-    )?;
+    tools
+        .run(
+            "oras",
+            &[
+                "cp".into(),
+                "--from-oci-layout".into(),
+                "--no-tty".into(),
+                local,
+                staging.clone(),
+            ],
+        )
+        .context("upload to tact-staging")?;
     ensure!(
-        resolve(tools, &staging, false)? == digest,
+        resolve(tools, &staging, false).context("resolve tact-staging")? == digest,
         "published manifest digest mismatch; public tags preserved"
     );
     let versions = retention::versions(tools, package)?;
@@ -153,14 +180,16 @@ fn sync(tools: &mut impl Tools, package: &Package, work: &Path, now: u64, days: 
         .map(|version| (version.digest.as_str(), version.id))
         .collect();
     for (old, id) in &previous {
-        tools.run(
-            "oras",
-            &[
-                "tag".into(),
-                format!("{}@{old}", package.destination),
-                format!("{}{now}-{id}", retention::RETAINED),
-            ],
-        )?;
+        tools
+            .run(
+                "oras",
+                &[
+                    "tag".into(),
+                    format!("{}@{old}", package.destination),
+                    format!("{}{now}-{id}", retention::RETAINED),
+                ],
+            )
+            .context("tag retained version")?;
     }
     let mut args = vec![
         "tag".into(),
@@ -169,15 +198,30 @@ fn sync(tools: &mut impl Tools, package: &Package, work: &Path, now: u64, days: 
         format!("{}@{digest}", package.destination),
     ];
     args.extend(package.tags.iter().cloned());
-    tools.run("oras", &args)?;
+    tools.run("oras", &args).context("promote public tags")?;
     for tag in &package.tags {
         ensure!(
-            resolve(tools, &format!("{}:{tag}", package.destination), false)? == digest,
+            resolve(tools, &format!("{}:{tag}", package.destination), false)
+                .with_context(|| format!("verify public tag {tag}"))?
+                == digest,
             "public tag {tag} digest mismatch; skip pruning"
         );
     }
     println!("{}: published {digest}", package.name);
-    let protected: BTreeSet<_> = previous.into_iter().map(|(_, id)| id).collect();
+    Ok(previous.into_iter().map(|(_, id)| id).collect())
+}
+
+fn sync(tools: &mut impl Tools, package: &Package, work: &Path, now: u64, days: u64) -> Result<()> {
+    let (digest, protected) = match download(tools, package, work)? {
+        Fetch::UpToDate(digest) => {
+            println!("{}: up to date ({digest})", package.name);
+            (digest, BTreeSet::new())
+        }
+        Fetch::Downloaded { local, digest } => {
+            let protected = publish(tools, package, local, &digest, now)?;
+            (digest, protected)
+        }
+    };
     retention::prune(
         tools,
         package,
