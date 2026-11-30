@@ -5021,37 +5021,46 @@
       ]
     },
     {
+      "coverage": 100.0,
+      "crap": 1.0,
+      "crate": "tact",
+      "cyclomatic": 1.0,
+      "file": "crates/tact/src/checks/workflows.rs",
+      "function": "check_publication_token",
+      "line": 1158
+    },
+    {
       "coverage": 88.0,
       "crap": 13.292032,
       "crate": "tact",
       "cyclomatic": 13.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "clean_profile",
-      "line": 1117,
+      "line": 1104,
       "uncovered": [
         {
-          "end": 1139,
-          "start": 1139
+          "end": 1126,
+          "start": 1126
         },
         {
-          "end": 1148,
-          "start": 1148
+          "end": 1135,
+          "start": 1135
         },
         {
-          "end": 1151,
-          "start": 1151
+          "end": 1138,
+          "start": 1138
         },
         {
-          "end": 1155,
-          "start": 1155
+          "end": 1142,
+          "start": 1142
         },
         {
-          "end": 1163,
-          "start": 1163
+          "end": 1150,
+          "start": 1150
         },
         {
-          "end": 1166,
-          "start": 1166
+          "end": 1153,
+          "start": 1153
         }
       ]
     },
@@ -5224,43 +5233,43 @@
       "cyclomatic": 28.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "environment_activation",
-      "line": 940,
+      "line": 927,
       "uncovered": [
         {
-          "end": 976,
-          "start": 976
+          "end": 963,
+          "start": 963
         },
         {
-          "end": 993,
-          "start": 993
+          "end": 980,
+          "start": 980
+        },
+        {
+          "end": 984,
+          "start": 984
+        },
+        {
+          "end": 990,
+          "start": 990
         },
         {
           "end": 997,
           "start": 997
         },
         {
-          "end": 1003,
-          "start": 1003
+          "end": 1007,
+          "start": 1007
         },
         {
-          "end": 1010,
-          "start": 1010
+          "end": 1016,
+          "start": 1016
         },
         {
-          "end": 1020,
-          "start": 1020
+          "end": 1019,
+          "start": 1019
         },
         {
-          "end": 1029,
-          "start": 1029
-        },
-        {
-          "end": 1032,
-          "start": 1032
-        },
-        {
-          "end": 1052,
-          "start": 1052
+          "end": 1039,
+          "start": 1039
         }
       ]
     },
@@ -5319,7 +5328,7 @@
       "cyclomatic": 7.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "prepare_activation_tools",
-      "line": 1099
+      "line": 1086
     },
     {
       "coverage": 100.0,
@@ -5328,7 +5337,7 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "prepare_host_tools",
-      "line": 1057
+      "line": 1044
     },
     {
       "coverage": 93.54838709677419,
@@ -5337,15 +5346,15 @@
       "cyclomatic": 5.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "reject_unsafe_exports",
-      "line": 1064,
+      "line": 1051,
       "uncovered": [
         {
-          "end": 1089,
-          "start": 1089
+          "end": 1076,
+          "start": 1076
         },
         {
-          "end": 1093,
-          "start": 1093
+          "end": 1080,
+          "start": 1080
         }
       ]
     },
@@ -5359,10 +5368,10 @@
       "line": 443
     },
     {
-      "coverage": 88.59649122807018,
-      "crap": 18.48046362443505,
+      "coverage": 88.3495145631068,
+      "crap": 19.570872688237777,
       "crate": "tact",
-      "cyclomatic": 18.0,
+      "cyclomatic": 19.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "rust_releases",
       "line": 801,
@@ -5396,28 +5405,24 @@
           "start": 857
         },
         {
+          "end": 865,
+          "start": 865
+        },
+        {
           "end": 871,
           "start": 871
         },
         {
-          "end": 878,
-          "start": 878
+          "end": 880,
+          "start": 880
         },
         {
-          "end": 884,
-          "start": 884
+          "end": 886,
+          "start": 886
         },
         {
-          "end": 893,
-          "start": 893
-        },
-        {
-          "end": 899,
-          "start": 899
-        },
-        {
-          "end": 907,
-          "start": 907
+          "end": 894,
+          "start": 894
         }
       ]
     },
