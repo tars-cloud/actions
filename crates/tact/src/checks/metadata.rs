@@ -252,16 +252,7 @@ mod tests {
     #[test]
     fn dependabot_can_update_allowed_actions_to_new_full_shas() {
         let revision = "2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2";
-        for action in [
-            "github/codeql-action/init",
-            "github/codeql-action/analyze",
-            "github/codeql-action/autobuild",
-            "github/codeql-action/upload-sarif",
-            "actions/cache",
-            "runs-on/cache",
-            "cachix/install-nix-action",
-            "actions/checkout",
-        ] {
+        for action in UPSTREAM_ACTIONS {
             assert!(pinned_upstream(&format!("{action}@{revision}")), "{action}");
         }
     }
