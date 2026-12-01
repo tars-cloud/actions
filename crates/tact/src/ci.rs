@@ -2,6 +2,7 @@ use anyhow::{Context, Result, ensure};
 use clap::Subcommand;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Subcommand)]
 pub(crate) enum Task {
@@ -49,8 +50,8 @@ pub(crate) fn run(root: &Path, task: &Task) -> Result<()> {
             architecture,
             reset_s3_fixture,
         } => prepare_cache(root, *reset_s3_fixture, architecture),
-        Task::SeedCache => cache_proof(true),
-        Task::VerifyCache => cache_proof(false),
+        Task::SeedCache => cache_proof(root, true),
+        Task::VerifyCache => cache_proof(root, false),
         Task::VerifyHits { expected, backend } => verify_hits(*expected, backend),
     }?;
     println!("CI cache fixture check passed.");
@@ -98,10 +99,69 @@ fn prepare_cache(root: &Path, reset_s3_fixture: bool, architecture: &str) -> Res
         fs::write(directory.join(file), format!("# {identity}\n"))?;
     }
     fs::write(directory.join("trivy.yaml"), format!("---\n# {identity}\n"))?;
+    fs::write(
+        directory.join("utc-date"),
+        format!("{}\n", current_utc_date()?),
+    )?;
     Ok(())
 }
 
-fn cache_proof(seed: bool) -> Result<()> {
+fn utc_date_from_unix_secs(seconds: u64) -> String {
+    let days = (seconds / 86_400) as i64 + 719_468;
+    let era = days.div_euclid(146_097);
+    let doe = days.rem_euclid(146_097) as u64;
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = yoe as i64 + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = y + i64::from(m <= 2);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn current_utc_date() -> Result<String> {
+    let seconds = SystemTime::now().duration_since(UNIX_EPOCH)?.as_secs();
+    Ok(utc_date_from_unix_secs(seconds))
+}
+
+fn valid_utc_date(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() == 10
+        && bytes[4] == b'-'
+        && bytes[7] == b'-'
+        && bytes
+            .iter()
+            .enumerate()
+            .all(|(i, byte)| i == 4 || i == 7 || byte.is_ascii_digit())
+}
+
+fn trivy_rolled_over_on(dir: &Path, run_id: &str, today: &str) -> bool {
+    let Ok(proof) = fs::read_to_string(dir.join("tars-cache-proof")) else {
+        return false;
+    };
+    if proof.trim() != run_id {
+        return false;
+    }
+    let Ok(cold_date) = fs::read_to_string(dir.join("tars-cache-date")) else {
+        return false;
+    };
+    let cold_date = cold_date.trim();
+    valid_utc_date(cold_date) && valid_utc_date(today) && cold_date < today
+}
+
+fn trivy_rolled_over() -> bool {
+    let (Ok(dir), Ok(run_id), Ok(today)) = (
+        std::env::var("TRIVY_CACHE_DIR"),
+        std::env::var("GITHUB_RUN_ID"),
+        current_utc_date(),
+    ) else {
+        return false;
+    };
+    trivy_rolled_over_on(Path::new(&dir), &run_id, &today)
+}
+
+fn cache_proof(root: &Path, seed: bool) -> Result<()> {
     let cargo = PathBuf::from(env("CARGO_HOME")?);
     let mut paths = vec![
         cargo.join("registry/index"),
@@ -131,6 +191,17 @@ fn cache_proof(seed: bool) -> Result<()> {
             );
         }
     }
+    if seed {
+        // Record the cold UTC date beside the Trivy proof so warm checks can distinguish a
+        // UTC midnight key rollover fallback from an unexpected key-stability regression.
+        let cold_date = fs::read_to_string(root.join(".tars/scratch/ci-cache/utc-date"))
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| valid_utc_date(value))
+            .map_or_else(current_utc_date, Ok)?;
+        let trivy = PathBuf::from(env("TRIVY_CACHE_DIR")?);
+        fs::write(trivy.join("tars-cache-date"), format!("{cold_date}\n"))?;
+    }
     Ok(())
 }
 
@@ -140,11 +211,20 @@ fn verify_hits(expected: bool, backend: &str) -> Result<()> {
         "expected {backend} cache backend"
     );
     for name in ["CARGO", "CARGO_TARGET", "UV", "PIP", "BUN", "TRIVY"] {
+        let hit = env(name)?;
+        let status = env(&format!("{name}_STATUS"))?;
+        if expected
+            && name == "TRIVY"
+            && hit == "false"
+            && status == "fallback"
+            && trivy_rolled_over()
+        {
+            continue;
+        }
         ensure!(
-            env(name)? == expected.to_string(),
+            hit == expected.to_string(),
             "{name}: expected exact-hit={expected}"
         );
-        let status = env(&format!("{name}_STATUS"))?;
         ensure!(
             if expected {
                 status == "hit"
@@ -218,6 +298,39 @@ fn consumer_action(repository: &str, revision: &str) -> Result<serde_json::Value
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn utc_date_conversion_handles_epoch_leap_days_and_month_rollovers() {
+        for (seconds, expected) in [
+            (0, "1970-01-01"),
+            (1_709_164_800, "2024-02-29"),
+            (1_709_251_200, "2024-03-01"),
+            (1_796_083_199, "2026-11-30"),
+            (1_796_083_200, "2026-12-01"),
+            (1_798_761_599, "2026-12-31"),
+            (1_798_761_600, "2027-01-01"),
+        ] {
+            assert_eq!(utc_date_from_unix_secs(seconds), expected);
+        }
+    }
+
+    #[test]
+    fn trivy_rollover_requires_matching_run_proof_and_earlier_valid_date() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        assert!(!trivy_rolled_over_on(dir.path(), "run-1", "2026-12-01"));
+
+        fs::write(dir.path().join("tars-cache-proof"), "run-1\n")?;
+        assert!(!trivy_rolled_over_on(dir.path(), "run-1", "2026-12-01"));
+
+        fs::write(dir.path().join("tars-cache-date"), "2026-11-30\n")?;
+        assert!(trivy_rolled_over_on(dir.path(), "run-1", "2026-12-01"));
+        assert!(!trivy_rolled_over_on(dir.path(), "run-1", "2026-11-30"));
+        assert!(!trivy_rolled_over_on(dir.path(), "run-2", "2026-12-01"));
+
+        fs::write(dir.path().join("tars-cache-date"), "invalid\n")?;
+        assert!(!trivy_rolled_over_on(dir.path(), "run-1", "2026-12-01"));
+        Ok(())
+    }
 
     #[test]
     fn remote_consumer_requires_immutable_references() -> Result<()> {

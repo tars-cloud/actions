@@ -106,8 +106,12 @@ mod tests {
     fn versioned_sections_are_optional_and_mirror_defaults_apply() -> Result<()> {
         assert!(check(&json!({"version":1}))?.mirrors.is_none());
         assert_eq!(check(&config())?.mirrors.unwrap().timeout_seconds, 300);
+        let mut max_timeout = config();
+        max_timeout["mirrors"]["timeout-seconds"] = json!(3600);
+        assert_eq!(check(&max_timeout)?.mirrors.unwrap().timeout_seconds, 3600);
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        load(&root.join("tact.yaml"))?;
+        let repository = load(&root.join("tact.yaml"))?;
+        assert_eq!(repository.mirrors.unwrap().timeout_seconds, 2700);
         Ok(())
     }
 
@@ -118,6 +122,7 @@ mod tests {
             ("/mirrors/retention-days", json!(0)),
             ("/mirrors/retention-days", json!(366)),
             ("/mirrors/timeout-seconds", json!(0)),
+            ("/mirrors/timeout-seconds", json!(3601)),
             ("/mirrors/packages", json!([])),
             ("/mirrors/packages/0/kind", json!("http")),
             ("/mirrors/packages/0/name", json!("../escape")),
