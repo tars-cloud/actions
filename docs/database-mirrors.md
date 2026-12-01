@@ -12,7 +12,7 @@ Version 1 implements `mirrors`; future sections can configure other commands.
 Unknown fields, duplicate names and destinations, empty lists, credential-bearing references and reserved `tact-` tags are rejected.
 
 - `mirrors.retention-days`: grace period for superseded versions, from 1 to 365 days.
-- `mirrors.timeout-seconds`: deadline for each external command, default 300, maximum 1800.
+- `mirrors.timeout-seconds`: deadline for each external command, default 300, maximum 3600.
 - `mirrors.packages`: packages to refresh independently, in declaration order.
 - `name`: unique package label used in logs.
 - `kind`: `oci` in version 1.
@@ -43,6 +43,7 @@ The command does not install missing tools or use a Docker daemon.
 ## Publication and Retention
 
 Each source is resolved to a digest before downloading into a separate temporary OCI layout.
+When every configured public tag on the destination already resolves to that digest, Tact skips the transfer and tag updates and runs retention pruning directly.
 ORAS checks content digests during the copy, and Tact verifies the local manifest digest against the resolved source.
 A failed resolution, interrupted download, timeout or digest mismatch advances to the next configured source.
 The first complete verified download is selected; Tact does not compare freshness across upstream mirrors.

@@ -29,6 +29,8 @@ struct Fake {
     failed_sources: Vec<&'static str>,
     fail: Option<&'static str>,
     mismatch: Option<&'static str>,
+    published_tags: Vec<&'static str>,
+    promoted: bool,
     versions: usize,
 }
 
@@ -42,7 +44,7 @@ impl Tools for Fake {
             }
             ensure!(self.fail != Some("versions"), "versions unavailable");
             self.versions += 1;
-            let tags = if self.versions == 1 {
+            let tags = if self.versions == 1 && self.published_tags.is_empty() {
                 vec!["2".to_owned(), "daily".to_owned()]
             } else {
                 vec![format!("tact-retained-{NOW}-1")]
@@ -65,12 +67,32 @@ impl Tools for Fake {
                         .any(|source| reference.starts_with(source)),
                     "registry unavailable"
                 );
+                if let Some(tag) = reference.strip_prefix("ghcr.io/example/actions/sample:") {
+                    if tag == "tact-staging" {
+                        return Ok(if self.mismatch == Some("staging") {
+                            OLD
+                        } else {
+                            CURRENT
+                        }
+                        .into());
+                    }
+                    if self.promoted {
+                        return Ok(if self.mismatch == Some(tag) {
+                            OLD
+                        } else {
+                            CURRENT
+                        }
+                        .into());
+                    }
+                    return Ok(if self.published_tags.contains(&tag) {
+                        CURRENT
+                    } else {
+                        PREVIOUS
+                    }
+                    .into());
+                }
                 let phase = if reference.ends_with(":artifact") {
                     "local"
-                } else if reference.ends_with(":tact-staging") {
-                    "staging"
-                } else if reference.ends_with(":daily") {
-                    "daily"
                 } else {
                     "source"
                 };
@@ -97,6 +119,9 @@ impl Tools for Fake {
                     "promote"
                 };
                 ensure!(self.fail != Some(phase), "tag failed");
+                if phase == "promote" {
+                    self.promoted = true;
+                }
                 Ok(String::new())
             }
             _ => bail!("unexpected ORAS command"),
@@ -275,6 +300,103 @@ fn failed_packages_do_not_prevent_other_packages_from_refreshing() {
             .iter()
             .any(|(_, args)| args[0] == "tag" && args.last().is_some_and(|tag| tag == "daily"))
     );
+}
+
+#[test]
+fn up_to_date_packages_skip_transfer_and_still_prune() -> Result<()> {
+    let mut tools = Fake {
+        published_tags: vec!["2", "daily"],
+        ..Fake::default()
+    };
+    sync(&mut tools, &package(), scratch().path(), NOW, 3)?;
+    assert!(
+        !tools
+            .calls
+            .iter()
+            .any(|(program, args)| program == "oras" && matches!(args[0].as_str(), "cp" | "tag"))
+    );
+    assert_eq!(
+        tools
+            .calls
+            .iter()
+            .filter(|(_, args)| args.iter().any(|arg| arg == "DELETE"))
+            .count(),
+        1
+    );
+    Ok(())
+}
+
+#[test]
+fn partial_public_tags_still_download_and_promote() -> Result<()> {
+    let mut tools = Fake {
+        published_tags: vec!["2"],
+        ..Fake::default()
+    };
+    sync(&mut tools, &package(), scratch().path(), NOW, 3)?;
+    assert_eq!(
+        tools
+            .calls
+            .iter()
+            .filter(|(program, args)| program == "oras" && args[0] == "cp")
+            .count(),
+        2
+    );
+    assert!(
+        tools
+            .calls
+            .iter()
+            .any(|(_, args)| args[0] == "tag" && args.last().is_some_and(|tag| tag == "daily"))
+    );
+    Ok(())
+}
+
+#[test]
+fn missing_destination_tags_still_download_and_promote() -> Result<()> {
+    struct FirstPublish(Fake);
+    impl Tools for FirstPublish {
+        fn run(&mut self, program: &str, args: &[String]) -> Result<String> {
+            if program == "oras"
+                && args[0] == "resolve"
+                && !self.0.promoted
+                && args[1].starts_with("ghcr.io/example/actions/sample:")
+                && !args[1].ends_with(":tact-staging")
+            {
+                bail!("manifest unknown");
+            }
+            self.0.run(program, args)
+        }
+    }
+    let mut wrapped = FirstPublish(Fake::default());
+    sync(&mut wrapped, &package(), scratch().path(), NOW, 3)?;
+    assert_eq!(
+        wrapped
+            .0
+            .calls
+            .iter()
+            .filter(|(program, args)| program == "oras" && args[0] == "cp")
+            .count(),
+        2
+    );
+    Ok(())
+}
+
+#[test]
+fn publication_failures_report_phase_context() {
+    for (phase, expected) in [
+        ("upload", "upload to tact-staging"),
+        ("retain", "tag retained version"),
+        ("promote", "promote public tags"),
+    ] {
+        let mut tools = Fake {
+            fail: Some(phase),
+            ..Fake::default()
+        };
+        let error = sync(&mut tools, &package(), scratch().path(), NOW, 3).unwrap_err();
+        assert!(
+            format!("{error:#}").contains(expected),
+            "{phase}: {error:#}"
+        );
+    }
 }
 
 #[test]

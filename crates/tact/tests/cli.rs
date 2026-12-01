@@ -670,6 +670,78 @@ fn ci_cache_hits_require_the_requested_backend_and_every_archive() {
 }
 
 #[test]
+fn ci_cache_hits_allow_trivy_fallback_only_after_utc_midnight_rollover() {
+    let root = fixture(case());
+    let trivy_dir = root.path().join("TRIVY_CACHE_DIR");
+    fs::create_dir_all(&trivy_dir).unwrap();
+    let run_verify = |run_id: &str, trivy: &str, status: &str| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_tact"));
+        command
+            .arg("--root")
+            .arg(root.path())
+            .args(["ci", "verify-hits", "--backend", "s3", "--expected", "true"])
+            .env("BACKEND", "s3")
+            .env("GITHUB_RUN_ID", run_id)
+            .env("TRIVY_CACHE_DIR", &trivy_dir);
+        for name in ["CARGO", "CARGO_TARGET", "UV", "PIP", "BUN"] {
+            command
+                .env(name, "true")
+                .env(format!("{name}_STATUS"), "hit");
+        }
+        command
+            .env("TRIVY", trivy)
+            .env("TRIVY_STATUS", status)
+            .output()
+            .unwrap()
+    };
+
+    fs::write(trivy_dir.join("tars-cache-proof"), "run-123\n").unwrap();
+    fs::write(trivy_dir.join("tars-cache-date"), "1970-01-01\n").unwrap();
+    success(&run_verify("run-123", "false", "fallback"));
+
+    failure(
+        &run_verify("other-run", "false", "fallback"),
+        "TRIVY: expected exact-hit=true",
+    );
+    failure(
+        &run_verify("run-123", "false", "miss-or-unavailable"),
+        "TRIVY: expected exact-hit=true",
+    );
+
+    fs::write(trivy_dir.join("tars-cache-date"), "9999-12-31\n").unwrap();
+    failure(
+        &run_verify("run-123", "false", "fallback"),
+        "TRIVY: expected exact-hit=true",
+    );
+
+    // Seed reads the cold UTC date recorded by prepare-cache when available.
+    let prepared = root.path().join(".tars/scratch/ci-cache");
+    fs::create_dir_all(&prepared).unwrap();
+    fs::write(prepared.join("utc-date"), "1970-01-01\n").unwrap();
+    let mut seed = Command::new(env!("CARGO_BIN_EXE_tact"));
+    seed.arg("--root")
+        .arg(root.path())
+        .args(["ci", "seed-cache"])
+        .env("GITHUB_RUN_ID", "run-456");
+    for name in [
+        "CARGO_HOME",
+        "CARGO_TARGET_DIR",
+        "UV_CACHE_DIR",
+        "PIP_CACHE_DIR",
+        "BUN_INSTALL_CACHE_DIR",
+        "TRIVY_CACHE_DIR",
+    ] {
+        seed.env(name, root.path().join(name));
+    }
+    success(&seed.output().unwrap());
+    assert_eq!(
+        fs::read_to_string(trivy_dir.join("tars-cache-date")).unwrap(),
+        "1970-01-01\n"
+    );
+    success(&run_verify("run-456", "false", "fallback"));
+}
+
+#[test]
 fn cache_fixture_keys_isolate_requested_architectures_on_amd64() {
     let root = fixture(case());
     for name in ["devenv.nix", "devenv.yaml", "devenv.lock"] {
