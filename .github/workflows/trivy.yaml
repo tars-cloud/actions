@@ -359,7 +359,7 @@ jobs:
             trivy_binary=trivy
             if [[ -n ${DEVENV_PROFILE:-} ]]; then trivy_binary="$DEVENV_PROFILE/bin/trivy"; fi
             "$trivy_binary" "${args[@]}" --cache-dir "$TRIVY_CACHE_DIR" --timeout "${SCAN_TIMEOUT:-30m}" \
-              --format sarif --output "$SARIF_FILE" --exit-code "$code" -- "$SCAN_TARGET"
+              --skip-version-check --format sarif --output "$SARIF_FILE" --exit-code "$code" -- "$SCAN_TARGET"
 
       - id: evaluate_gate
         name: Evaluate the Separate Findings Policy
@@ -389,8 +389,8 @@ jobs:
             mapfile -d '' -t database_args < "${GATE_REPORT%/*}/database-args"
             status=0
             "$trivy_binary" "${logging[@]}" filesystem --config "$GATE_CONFIG" --cache-dir "$TRIVY_CACHE_DIR" \
-              --timeout "${SCAN_TIMEOUT:-30m}" --format json --output "$GATE_REPORT" --exit-code 10 \
-              "${database_args[@]}" -- "$SCAN_TARGET" || status=$?
+              --timeout "${SCAN_TIMEOUT:-30m}" --skip-version-check --format json --output "$GATE_REPORT" \
+              --exit-code 10 "${database_args[@]}" -- "$SCAN_TARGET" || status=$?
             case "$status" in
               0) findings=false ;;
               10) findings=true ;;

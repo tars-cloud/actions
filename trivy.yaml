@@ -1,6 +1,7 @@
 ---
 timeout: 30m
 scan:
+  skip-version-check: true
   scanners:
     - vuln
     - misconfig
