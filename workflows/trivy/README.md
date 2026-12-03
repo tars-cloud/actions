@@ -50,7 +50,7 @@ The reusable workflow inherits the caller's permissions and does not elevate the
 Environment and scan paths must remain within the checkout.
 Configuration and scan targets must remain within the selected environment directory.
 File paths are passed as arguments, never interpolated into shell source.
-Trivy CLI flags fix the output format, report location, cache directory, scan timeout, finding exit code and, when enabled, database repositories; other scan policy comes from the project configuration.
+Trivy CLI flags fix the output format, report location, cache directory, scan timeout, version-check suppression, finding exit code and, when enabled, database repositories; other scan policy comes from the project configuration.
 With no configuration file, Trivy's default scan policy applies.
 `fail-on-findings: false` does not suppress scanner execution errors.
 
@@ -155,6 +155,7 @@ The report includes infrastructure failures rather than only the scanner step.
 Temporary SARIF files are unique per invocation, uploaded only when nonempty, and removed after use.
 
 Trivy's executable version remains controlled by the project's Nix inputs.
+Scans pass `--skip-version-check` because Trivy comes from nixpkgs rather than upstream release checks.
 Updating the shared workflow revision does not update a project's lockfile.
 
 Runner defaults follow the [organisation runner policy](../../docs/setup.md#runner-selection).

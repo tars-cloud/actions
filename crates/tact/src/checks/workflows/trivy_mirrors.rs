@@ -96,6 +96,7 @@ fn scan(root: &Path, workflow: &serde_json::Value, enabled: bool, gate: bool) ->
         "cache",
         "--timeout",
         "30m",
+        "--skip-version-check",
         "--format",
         if gate { "json" } else { "sarif" },
         "--output",

@@ -55,4 +55,4 @@ jobs:
         uses: "tars-cloud/actions/composite/run-devenv@v4"
         with:
           github-token: "${{ secrets.DEPENDENCY_GITHUB_TOKEN || github.token }}"
-          run: "trivy fs --exit-code 1 --severity HIGH,CRITICAL ."
+          run: "trivy fs --skip-version-check --exit-code 1 --severity HIGH,CRITICAL ."
