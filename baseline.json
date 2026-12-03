@@ -5027,7 +5027,7 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "check_publication_token",
-      "line": 1158
+      "line": 1160
     },
     {
       "coverage": 88.0,
@@ -5036,31 +5036,31 @@
       "cyclomatic": 13.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "clean_profile",
-      "line": 1104,
+      "line": 1106,
       "uncovered": [
         {
-          "end": 1126,
-          "start": 1126
+          "end": 1128,
+          "start": 1128
         },
         {
-          "end": 1135,
-          "start": 1135
+          "end": 1137,
+          "start": 1137
         },
         {
-          "end": 1138,
-          "start": 1138
+          "end": 1140,
+          "start": 1140
         },
         {
-          "end": 1142,
-          "start": 1142
+          "end": 1144,
+          "start": 1144
         },
         {
-          "end": 1150,
-          "start": 1150
+          "end": 1152,
+          "start": 1152
         },
         {
-          "end": 1153,
-          "start": 1153
+          "end": 1155,
+          "start": 1155
         }
       ]
     },
@@ -5233,43 +5233,43 @@
       "cyclomatic": 28.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "environment_activation",
-      "line": 927,
+      "line": 929,
       "uncovered": [
         {
-          "end": 963,
-          "start": 963
+          "end": 965,
+          "start": 965
         },
         {
-          "end": 980,
-          "start": 980
+          "end": 982,
+          "start": 982
         },
         {
-          "end": 984,
-          "start": 984
+          "end": 986,
+          "start": 986
         },
         {
-          "end": 990,
-          "start": 990
+          "end": 992,
+          "start": 992
         },
         {
-          "end": 997,
-          "start": 997
+          "end": 999,
+          "start": 999
         },
         {
-          "end": 1007,
-          "start": 1007
+          "end": 1009,
+          "start": 1009
         },
         {
-          "end": 1016,
-          "start": 1016
+          "end": 1018,
+          "start": 1018
         },
         {
-          "end": 1019,
-          "start": 1019
+          "end": 1021,
+          "start": 1021
         },
         {
-          "end": 1039,
-          "start": 1039
+          "end": 1041,
+          "start": 1041
         }
       ]
     },
@@ -5295,7 +5295,7 @@
       "cyclomatic": 10.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "gate_scripts",
-      "line": 710
+      "line": 711
     },
     {
       "coverage": 96.29629629629629,
@@ -5328,7 +5328,7 @@
       "cyclomatic": 7.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "prepare_activation_tools",
-      "line": 1086
+      "line": 1088
     },
     {
       "coverage": 100.0,
@@ -5337,7 +5337,7 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "prepare_host_tools",
-      "line": 1044
+      "line": 1046
     },
     {
       "coverage": 93.54838709677419,
@@ -5346,15 +5346,15 @@
       "cyclomatic": 5.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "reject_unsafe_exports",
-      "line": 1051,
+      "line": 1053,
       "uncovered": [
         {
-          "end": 1076,
-          "start": 1076
+          "end": 1078,
+          "start": 1078
         },
         {
-          "end": 1080,
-          "start": 1080
+          "end": 1082,
+          "start": 1082
         }
       ]
     },
@@ -5374,55 +5374,55 @@
       "cyclomatic": 19.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "rust_releases",
-      "line": 801,
+      "line": 803,
       "uncovered": [
         {
-          "end": 817,
-          "start": 817
+          "end": 819,
+          "start": 819
         },
         {
-          "end": 823,
-          "start": 823
+          "end": 825,
+          "start": 825
         },
         {
-          "end": 830,
-          "start": 830
+          "end": 832,
+          "start": 832
         },
         {
-          "end": 836,
-          "start": 836
+          "end": 838,
+          "start": 838
         },
         {
-          "end": 844,
-          "start": 844
+          "end": 846,
+          "start": 846
         },
         {
-          "end": 849,
-          "start": 849
+          "end": 851,
+          "start": 851
         },
         {
-          "end": 857,
-          "start": 857
+          "end": 859,
+          "start": 859
         },
         {
-          "end": 865,
-          "start": 865
+          "end": 867,
+          "start": 867
         },
         {
-          "end": 871,
-          "start": 871
+          "end": 873,
+          "start": 873
         },
         {
-          "end": 880,
-          "start": 880
+          "end": 882,
+          "start": 882
         },
         {
-          "end": 886,
-          "start": 886
+          "end": 888,
+          "start": 888
         },
         {
-          "end": 894,
-          "start": 894
+          "end": 896,
+          "start": 896
         }
       ]
     },
