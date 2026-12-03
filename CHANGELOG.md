@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [v4.1.0](https://github.com/tars-cloud/actions/compare/v4.0.0...3f32ab37d40740e2110da54e040238b998d03379) (2026-11-30)
+## [v4.1.0](https://github.com/tars-cloud/actions/compare/v4.0.0...4e818c5e16f42697d54627359327dcaa530f92b7) (2026-12-03)
 
 ### Features
 
@@ -12,9 +12,25 @@
 
 ### Fixes
 
+- **trivy:** pass --skip-version-check on Trivy scans (#315)
+  ([4e818c5](https://github.com/tars-cloud/actions/commit/4e818c5e16f42697d54627359327dcaa530f92b7)),
+  closes [#315](https://github.com/tars-cloud/actions/issues/315)
+- **tact:** raise mirror timeout and handle Trivy UTC rollover (#314)
+  ([4469d11](https://github.com/tars-cloud/actions/commit/4469d1152970ca9fc9d8aac86f85dc72db299d6c)),
+  closes [#314](https://github.com/tars-cloud/actions/issues/314)
+- **tact:** allow pinned updates for release publication app token (#311)
+  ([914d312](https://github.com/tars-cloud/actions/commit/914d3128a3fce82a0d6989644fdd12857b1fb112)),
+  closes [#311](https://github.com/tars-cloud/actions/issues/311)
 - **setup-cache:** use github backend for untrusted self-hosted runs (#309)
   ([75f3788](https://github.com/tars-cloud/actions/commit/75f3788220f98050ee9dbef6df32246b811cfa8d)),
   closes [#309](https://github.com/tars-cloud/actions/issues/309)
+
+### Dependencies
+
+- **deps:** bump the github-actions-deps group across 2 directories with 6
+  updates (#305)
+  ([7020171](https://github.com/tars-cloud/actions/commit/7020171b101aa0ae073295d684841b3cf83be71a)),
+  closes [#305](https://github.com/tars-cloud/actions/issues/305)
 
 ## [v4.0.0](https://github.com/tars-cloud/actions/compare/v3.15.0...v4.0.0) (2026-11-25)
 
