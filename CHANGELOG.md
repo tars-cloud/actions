@@ -2,7 +2,7 @@
 
 # Changelog
 
-## [v4.1.0](https://github.com/tars-cloud/actions/compare/v4.0.0...4e818c5e16f42697d54627359327dcaa530f92b7) (2026-12-03)
+## [v4.1.0](https://github.com/tars-cloud/actions/compare/v4.0.0...f9245de9761b3b0d6a6a56c895030eefe94841be) (2026-12-07)
 
 ### Features
 
@@ -27,6 +27,12 @@
 
 ### Dependencies
 
+- **deps:** update devenv inputs and Rust dependencies (#318)
+  ([f9245de](https://github.com/tars-cloud/actions/commit/f9245de9761b3b0d6a6a56c895030eefe94841be)),
+  closes [#318](https://github.com/tars-cloud/actions/issues/318)
+- **deps:** bump jsonschema from 0.63.2 to 0.64.1 (#317)
+  ([238fbf6](https://github.com/tars-cloud/actions/commit/238fbf6263ff5f760077c450e685963a5cf24a3e)),
+  closes [#317](https://github.com/tars-cloud/actions/issues/317)
 - **deps:** bump the github-actions-deps group across 2 directories with 6
   updates (#305)
   ([7020171](https://github.com/tars-cloud/actions/commit/7020171b101aa0ae073295d684841b3cf83be71a)),
