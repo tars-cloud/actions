@@ -1,7 +1,7 @@
 # Migrating from v3 to v4
 
 Use this guide as the single entrypoint for migrating a repository (or directing an AI coding agent to migrate a repository) from `tars-cloud/actions` `v3` to `v4`.
-Replace `@v4` with the published `v4` full 40-character commit SHA and a matching version comment once `v4` is released.
+Replace `@v4` with the published `v4` full commit SHA and a matching version comment once `v4` is released.
 No release or repository migration happens automatically.
 
 ## 1. Update Organization or Repository Settings

@@ -7,17 +7,27 @@ use std::process::Command;
 #[test]
 fn consumer_release_requires_an_exact_commit_before_contacting_github() {
     let directory = tempfile::tempdir().unwrap();
-    let output = Command::new(env!("CARGO_BIN_EXE_actions-release"))
-        .args(["rust", "candidate", "--commit", "main"])
-        .current_dir(directory.path())
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    assert!(
-        String::from_utf8_lossy(&output.stderr).contains("40-character commit SHA"),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    for invalid in [
+        "main".to_owned(),
+        "a".repeat(39),
+        "a".repeat(41),
+        "a".repeat(63),
+        "a".repeat(65),
+        "g".repeat(40),
+        "g".repeat(64),
+    ] {
+        let output = Command::new(env!("CARGO_BIN_EXE_actions-release"))
+            .args(["rust", "candidate", "--commit", &invalid])
+            .current_dir(directory.path())
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{invalid}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("40- or 64-character commit SHA"),
+            "{invalid}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
     assert_eq!(fs::read_dir(directory.path()).unwrap().count(), 0);
 }
 
@@ -46,6 +56,10 @@ struct Fixture {
 
 impl Fixture {
     fn new(branch: &str, workspace: bool) -> Self {
+        Self::with_object_format(branch, workspace, "sha1")
+    }
+
+    fn with_object_format(branch: &str, workspace: bool, object_format: &str) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path().join("work");
         let remote = directory.path().join("remote.git");
@@ -56,7 +70,12 @@ impl Fixture {
             remote,
             branch: branch.to_owned(),
         };
-        fixture.git(&["init", &format!("--initial-branch={branch}")]);
+        let object_format_arg = format!("--object-format={object_format}");
+        fixture.git(&[
+            "init",
+            &object_format_arg,
+            &format!("--initial-branch={branch}"),
+        ]);
         fixture.git(&["config", "user.name", "Release fixture"]);
         fixture.git(&["config", "user.email", "test@example.invalid"]);
         if workspace {
@@ -82,7 +101,12 @@ impl Fixture {
         run(&fixture.root, "cargo", &["generate-lockfile", "--offline"]);
         fixture.commit("chore: initialize consumer");
         fixture.git(&["tag", "v1.2.3"]);
-        fixture.git(&["init", "--bare", fixture.remote.to_str().unwrap()]);
+        fixture.git(&[
+            "init",
+            &object_format_arg,
+            "--bare",
+            fixture.remote.to_str().unwrap(),
+        ]);
         fixture.git(&["remote", "add", "origin", fixture.remote.to_str().unwrap()]);
         fixture.git(&["push", "origin", branch, "--tags"]);
         fs::create_dir_all(fixture.directory.path().join("bin")).unwrap();
@@ -1605,4 +1629,25 @@ fn chores_skip_at_candidate_stage_without_running_prepare() {
             .unwrap()
             .contains("No version bump")
     );
+}
+
+#[test]
+fn sha256_repository_prepares_and_publishes_a_release() {
+    let fixture = Fixture::with_object_format("trunk", false, "sha256");
+    let commit = fixture.change("fix: support sha256 repositories");
+    assert_eq!(commit.len(), 64);
+    let candidate = fixture.success("candidate", &commit);
+    assert_eq!(candidate["decision"], "prepare");
+    assert_eq!(candidate["prepare-ready"], "true");
+    assert_eq!(candidate["version"], "1.2.4");
+    assert_eq!(fixture.success("prepare", &commit)["version"], "1.2.4");
+    let approved = fixture.merge();
+    assert_eq!(approved.len(), 64);
+    assert_eq!(
+        fixture.success("candidate", &approved)["release-ready"],
+        "true"
+    );
+    fixture.artifacts(&approved);
+    assert_eq!(fixture.success("publish", &approved)["tag"], "v1.2.4");
+    assert_eq!(fixture.git(&["rev-parse", "v1.2.4"]), approved);
 }

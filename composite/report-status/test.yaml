@@ -1346,3 +1346,238 @@ tests:
         summary.md:
           "## &lt;b&gt;\\[x\\] &amp; $\\(touch injected\\) \\# title\n\nResult: **success**. Gate passed:
           **true**.\n\nSuccess: 1; failure: 0; cancelled: 0; skipped: 0.\n\n- `build`: success\n\n"
+
+  - id: publish-sha256-commit-status
+    description: Publish a commit status for a full 64-character SHA-256 commit SHA.
+    command:
+      - bash
+      - composite/report-status/scripts/report.sh
+    env:
+      GITHUB_STEP_SUMMARY: ${workspace}/summary.md
+      REPORT_RESULTS: build=success
+      REPORT_TITLE: Pipeline results
+      REPORT_PUBLISH: "true"
+      GH_TOKEN: fixture-token
+      REPORT_REPOSITORY: example/repo
+      REPORT_SHA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      REPORT_CONTEXT: CI
+    commands:
+      gh:
+        - args:
+            - api
+            - --method
+            - POST
+            - repos/example/repo/statuses/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            - --raw-field
+            - state=success
+            - --raw-field
+            - context=CI
+            - --raw-field
+            - description=1 succeeded, 0 failed, 0 cancelled, 0 skipped
+            - --raw-field
+            - target_url=
+            - --silent
+          exit: 0
+    expect:
+      exit: 0
+      calls:
+        - command: gh
+          args:
+            - api
+            - --method
+            - POST
+            - repos/example/repo/statuses/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+            - --raw-field
+            - state=success
+            - --raw-field
+            - context=CI
+            - --raw-field
+            - description=1 succeeded, 0 failed, 0 cancelled, 0 skipped
+            - --raw-field
+            - target_url=
+            - --silent
+      github-output:
+        result: success
+        passed: "true"
+        success-count: "1"
+        failure-count: "0"
+        cancelled-count: "0"
+        skipped-count: "0"
+        reporting-result: success
+        publication-result: success
+      files:
+        summary.md: |+
+          ## Pipeline results
+
+          Result: **success**. Gate passed: **true**.
+
+          Success: 1; failure: 0; cancelled: 0; skipped: 0.
+
+          - `build`: success
+
+      stdout: ""
+
+  - id: reject-39-char-publication-sha
+    description: Refuse 39-character commit SHAs before making an API call.
+    command:
+      - bash
+      - composite/report-status/scripts/report.sh
+    env:
+      GITHUB_STEP_SUMMARY: ${workspace}/summary.md
+      REPORT_RESULTS: build=success
+      REPORT_TITLE: Pipeline results
+      REPORT_PUBLISH: "true"
+      GH_TOKEN: fixture-token
+      REPORT_REPOSITORY: example/repo
+      REPORT_SHA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      REPORT_CONTEXT: CI
+    commands:
+      gh:
+        - args:
+            - unexpected
+          exit: 99
+    expect:
+      exit: 0
+      calls: []
+      github-output:
+        result: success
+        passed: "true"
+        success-count: "1"
+        failure-count: "0"
+        cancelled-count: "0"
+        skipped-count: "0"
+        reporting-result: failure
+        publication-result: failure
+      stdout: ""
+
+  - id: reject-41-char-publication-sha
+    description: Refuse 41-character commit SHAs before making an API call.
+    command:
+      - bash
+      - composite/report-status/scripts/report.sh
+    env:
+      GITHUB_STEP_SUMMARY: ${workspace}/summary.md
+      REPORT_RESULTS: build=success
+      REPORT_TITLE: Pipeline results
+      REPORT_PUBLISH: "true"
+      GH_TOKEN: fixture-token
+      REPORT_REPOSITORY: example/repo
+      REPORT_SHA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      REPORT_CONTEXT: CI
+    commands:
+      gh:
+        - args:
+            - unexpected
+          exit: 99
+    expect:
+      exit: 0
+      calls: []
+      github-output:
+        result: success
+        passed: "true"
+        success-count: "1"
+        failure-count: "0"
+        cancelled-count: "0"
+        skipped-count: "0"
+        reporting-result: failure
+        publication-result: failure
+      stdout: ""
+
+  - id: reject-63-char-publication-sha
+    description: Refuse 63-character commit SHAs before making an API call.
+    command:
+      - bash
+      - composite/report-status/scripts/report.sh
+    env:
+      GITHUB_STEP_SUMMARY: ${workspace}/summary.md
+      REPORT_RESULTS: build=success
+      REPORT_TITLE: Pipeline results
+      REPORT_PUBLISH: "true"
+      GH_TOKEN: fixture-token
+      REPORT_REPOSITORY: example/repo
+      REPORT_SHA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      REPORT_CONTEXT: CI
+    commands:
+      gh:
+        - args:
+            - unexpected
+          exit: 99
+    expect:
+      exit: 0
+      calls: []
+      github-output:
+        result: success
+        passed: "true"
+        success-count: "1"
+        failure-count: "0"
+        cancelled-count: "0"
+        skipped-count: "0"
+        reporting-result: failure
+        publication-result: failure
+      stdout: ""
+
+  - id: reject-65-char-publication-sha
+    description: Refuse 65-character commit SHAs before making an API call.
+    command:
+      - bash
+      - composite/report-status/scripts/report.sh
+    env:
+      GITHUB_STEP_SUMMARY: ${workspace}/summary.md
+      REPORT_RESULTS: build=success
+      REPORT_TITLE: Pipeline results
+      REPORT_PUBLISH: "true"
+      GH_TOKEN: fixture-token
+      REPORT_REPOSITORY: example/repo
+      REPORT_SHA: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      REPORT_CONTEXT: CI
+    commands:
+      gh:
+        - args:
+            - unexpected
+          exit: 99
+    expect:
+      exit: 0
+      calls: []
+      github-output:
+        result: success
+        passed: "true"
+        success-count: "1"
+        failure-count: "0"
+        cancelled-count: "0"
+        skipped-count: "0"
+        reporting-result: failure
+        publication-result: failure
+      stdout: ""
+
+  - id: reject-non-hex-sha256-publication-sha
+    description: Refuse 64-character non-hex strings before making an API call.
+    command:
+      - bash
+      - composite/report-status/scripts/report.sh
+    env:
+      GITHUB_STEP_SUMMARY: ${workspace}/summary.md
+      REPORT_RESULTS: build=success
+      REPORT_TITLE: Pipeline results
+      REPORT_PUBLISH: "true"
+      GH_TOKEN: fixture-token
+      REPORT_REPOSITORY: example/repo
+      REPORT_SHA: gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+      REPORT_CONTEXT: CI
+    commands:
+      gh:
+        - args:
+            - unexpected
+          exit: 99
+    expect:
+      exit: 0
+      calls: []
+      github-output:
+        result: success
+        passed: "true"
+        success-count: "1"
+        failure-count: "0"
+        cancelled-count: "0"
+        skipped-count: "0"
+        reporting-result: failure
+        publication-result: failure
+      stdout: ""

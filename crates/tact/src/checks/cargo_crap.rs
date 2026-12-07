@@ -1047,12 +1047,254 @@ fn recording_lifecycle(root: &Path, reports: &Path) -> Result<()> {
             "matching records on crap branch must no-op cleanly: {output}"
         );
     }
-    verify_ancestor_baseline_lookup(root)
+    verify_sha256_github(root)?;
+    verify_ancestor_baseline_lookup(root, "sha1")?;
+    verify_ancestor_baseline_lookup(root, "sha256")
+}
+
+fn verify_sha256_github(root: &Path) -> Result<()> {
+    let commit = "1".repeat(64);
+    let base = "2".repeat(64);
+    let head = "3".repeat(64);
+    let sha1_blob = "0967ef424bce6791893e9a57bb952f80fd536e93";
+    let sha256_blob = "d31a3bcab1e8ff3781c5035c6c06b1df01708614b4b5b102e8a1a2429d092ac7";
+
+    for invalid in [
+        "a".repeat(7),
+        "a".repeat(39),
+        "a".repeat(41),
+        "a".repeat(63),
+        "a".repeat(65),
+        "g".repeat(40),
+        "g".repeat(64),
+    ] {
+        let (success, output) =
+            invoke_custom(root, ("resolve", "push", &invalid, ""), None, vec![], None)?;
+        ensure!(
+            !success && output.contains("Expected a full commit SHA"),
+            "invalid commit SHA {invalid} must fail before API access: {output}"
+        );
+    }
+
+    let (success, output) = invoke_custom(
+        root,
+        ("resolve", "push", &commit, ""),
+        None,
+        vec![response(
+            "GET",
+            "contents/baseline.json?ref=crap",
+            json!({"type":"file"}),
+        )],
+        None,
+    )?;
+    ensure!(
+        success
+            && output.contains(&format!("commit={commit}"))
+            && output.contains("operation=measure")
+            && output.contains("bootstrapped=true"),
+        "SHA-256 push resolution: {output}"
+    );
+
+    let pr_event = json!({
+        "repository": {"default_branch": "trunk"},
+        "number": 7,
+        "pull_request": {"base": {"ref": "trunk", "sha": base}, "head": {"sha": head}}
+    });
+    let (success, output) = invoke_custom_with_event(
+        root,
+        ("resolve", "pull_request", &commit, &base),
+        pr_event,
+        None,
+        vec![
+            response(
+                "GET",
+                &format!("git/commits/{commit}"),
+                json!({"parents": [{"sha": base}, {"sha": head}]}),
+            ),
+            response(
+                "GET",
+                "contents/baseline.json?ref=crap",
+                json!({"type": "file"}),
+            ),
+        ],
+        None,
+    )?;
+    ensure!(
+        success
+            && output.contains(&format!("commit={commit}"))
+            && output.contains(&format!("baseline-commit={base}"))
+            && output.contains(&format!("head-commit={head}"))
+            && output.contains("operation=compare"),
+        "SHA-256 pull_request resolution: {output}"
+    );
+
+    let mg_event = json!({
+        "repository": {"default_branch": "trunk"},
+        "merge_group": {"base_ref": "refs/heads/trunk", "base_sha": base, "head_sha": commit}
+    });
+    let (success, output) = invoke_custom_with_event(
+        root,
+        ("resolve", "merge_group", &commit, &base),
+        mg_event,
+        None,
+        vec![
+            response(
+                "GET",
+                &format!("compare/{base}...{commit}?per_page=1"),
+                json!({"merge_base_commit": {"sha": base}}),
+            ),
+            response(
+                "GET",
+                "contents/baseline.json?ref=crap",
+                json!({"type": "file"}),
+            ),
+        ],
+        None,
+    )?;
+    ensure!(
+        success
+            && output.contains(&format!("commit={commit}"))
+            && output.contains(&format!("baseline-commit={base}"))
+            && output.contains("operation=compare"),
+        "SHA-256 merge_group resolution: {output}"
+    );
+
+    let scratch = root.join(".tars/scratch/crap-sha256");
+    fs::create_dir_all(&scratch)?;
+    let reports = tempfile::tempdir_in(scratch)?;
+    for name in ["baseline.json", "crap-badge.json"] {
+        fs::write(reports.path().join(name), "{}\n")?;
+    }
+    let digest = |name: &str| -> Result<String> {
+        let output = Command::new("sha256sum")
+            .arg(reports.path().join(name))
+            .output()?;
+        ensure!(output.status.success(), "sha256 fixture hash");
+        Ok(String::from_utf8(output.stdout)?
+            .split_whitespace()
+            .next()
+            .context("hash")?
+            .into())
+    };
+    fs::write(
+        reports.path().join("metadata.json"),
+        serde_json::to_vec(&json!({
+            "complete": true,
+            "operation": "measure",
+            "run_id": "42",
+            "commit": commit,
+            "baseline_hash": digest("baseline.json")?,
+            "badge_hash": digest("crap-badge.json")?,
+        }))?,
+    )?;
+    let bot_head = json!({
+        "commit": {"message": "Tars-Cloud-CRAP: v2", "tree": {"sha": base}},
+        "committer": {"type": "Bot", "login": "app[bot]"}
+    });
+    let matching_sha256_tree = json!({
+        "truncated": false,
+        "tree": [
+            {"path": "baseline.json", "mode": "100644", "type": "blob", "sha": sha256_blob},
+            {"path": "crap-badge.json", "mode": "100644", "type": "blob", "sha": sha256_blob},
+        ]
+    });
+    let (success, output) = invoke_custom(
+        root,
+        ("record", "push", &commit, &base),
+        None,
+        vec![
+            response(
+                "GET",
+                "git/ref/heads/trunk",
+                json!({"object": {"sha": commit}}),
+            ),
+            response(
+                "GET",
+                "git/ref/heads/crap",
+                json!({"object": {"sha": head}}),
+            ),
+            response("GET", &format!("commits/{head}"), bot_head.clone()),
+            response(
+                "GET",
+                &format!("git/trees/{base}?recursive=1"),
+                matching_sha256_tree,
+            ),
+        ],
+        Some(reports.path()),
+    )?;
+    ensure!(
+        success
+            && output.contains("already match")
+            && output.contains("records-branch=crap")
+            && output.contains("records-commit=\n"),
+        "matching SHA-256 blob hashes on crap branch must no-op cleanly: {output}"
+    );
+
+    let sha1_tree = json!({
+        "truncated": false,
+        "tree": [
+            {"path": "baseline.json", "mode": "100644", "type": "blob", "sha": sha1_blob},
+            {"path": "crap-badge.json", "mode": "100644", "type": "blob", "sha": sha1_blob},
+        ]
+    });
+    let (success, output) = invoke_custom(
+        root,
+        ("record", "push", &commit, &base),
+        None,
+        vec![
+            response(
+                "GET",
+                "git/ref/heads/trunk",
+                json!({"object": {"sha": commit}}),
+            ),
+            response(
+                "GET",
+                "git/ref/heads/crap",
+                json!({"object": {"sha": head}}),
+            ),
+            response("GET", &format!("commits/{head}"), bot_head),
+            response("GET", &format!("git/trees/{base}?recursive=1"), sha1_tree),
+            response("POST", "git/trees", json!({"sha": base})),
+            response("POST", "git/commits", json!({"sha": commit})),
+            response(
+                "GET",
+                "git/ref/heads/trunk",
+                json!({"object": {"sha": commit}}),
+            ),
+            response("PATCH", "git/refs/heads/crap", json!({})),
+        ],
+        Some(reports.path()),
+    )?;
+    ensure!(
+        success
+            && output.contains("records-branch=crap")
+            && output.contains(&format!("records-commit={commit}")),
+        "SHA-1 blob hashes must not match a SHA-256 repository: {output}"
+    );
+    Ok(())
 }
 
 fn invoke_custom(
     root: &Path,
+    spec: (&str, &str, &str, &str),
+    workspace: Option<&Path>,
+    responses: Vec<Response>,
+    report: Option<&Path>,
+) -> Result<(bool, String)> {
+    invoke_custom_with_event(
+        root,
+        spec,
+        json!({"repository":{"default_branch":"trunk"}}),
+        workspace,
+        responses,
+        report,
+    )
+}
+
+fn invoke_custom_with_event(
+    root: &Path,
     (phase, event_name, sha_value, baseline_commit): (&str, &str, &str, &str),
+    event: Value,
     workspace: Option<&Path>,
     responses: Vec<Response>,
     report: Option<&Path>,
@@ -1111,10 +1353,7 @@ fn invoke_custom(
     });
     let event_path = fixture.path().join("event.json");
     let output_path = fixture.path().join("output");
-    fs::write(
-        &event_path,
-        serde_json::to_vec(&json!({"repository":{"default_branch":"trunk"}}))?,
-    )?;
+    fs::write(&event_path, serde_json::to_vec(&event)?)?;
     fs::write(&output_path, "")?;
     let mut command = Command::new(crate::runner::executable("node")?);
     command
@@ -1164,8 +1403,9 @@ fn commit_fixture_files(repo: &Path, message: &str, files: &[(&str, &str)]) -> R
     git(repo, &["rev-parse", "HEAD"])
 }
 
-fn prepare_ancestor_fixture(repo: &Path) -> Result<(String, String, String)> {
-    git(repo, &["init", "-b", "trunk"])?;
+fn prepare_ancestor_fixture(repo: &Path, object_format: &str) -> Result<(String, String, String)> {
+    let format_arg = format!("--object-format={object_format}");
+    git(repo, &["init", &format_arg, "-b", "trunk"])?;
     git(repo, &["config", "user.name", "Fixture"])?;
     git(repo, &["config", "user.email", "fixture@example.invalid"])?;
     let c1 = commit_fixture_files(
@@ -1215,12 +1455,17 @@ fn prepare_ancestor_fixture(repo: &Path) -> Result<(String, String, String)> {
     Ok((c1, c3, c4))
 }
 
-fn verify_ancestor_baseline_lookup(root: &Path) -> Result<()> {
+fn verify_ancestor_baseline_lookup(root: &Path, object_format: &str) -> Result<()> {
     let scratch = root.join(".tars/scratch/crap-ancestors");
     fs::create_dir_all(&scratch)?;
     let fixture = tempfile::tempdir_in(scratch)?;
     let repo = fixture.path();
-    let (c1, c3, c4) = prepare_ancestor_fixture(repo)?;
+    let (c1, c3, c4) = prepare_ancestor_fixture(repo, object_format)?;
+    let expected_len = if object_format == "sha256" { 64 } else { 40 };
+    ensure!(
+        c1.len() == expected_len && c3.len() == expected_len && c4.len() == expected_len,
+        "unexpected {object_format} fixture SHA length"
+    );
 
     let (success, output) = invoke_custom(
         root,

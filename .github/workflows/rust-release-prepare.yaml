@@ -146,7 +146,7 @@ jobs:
           RELEASE_PENDING_POLICY: ${{ inputs.pending-release-policy }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
-          if [[ ! $RELEASE_COMMIT =~ ^[a-fA-F0-9]{40}$ ||
+          if [[ ! $RELEASE_COMMIT =~ ^[a-fA-F0-9]{40}([a-fA-F0-9]{24})?$ ||
             $RELEASE_COMMIT != "$GITHUB_SHA" ||
             $GITHUB_REF != "refs/heads/$DEFAULT_BRANCH" ||
             ($GITHUB_EVENT_NAME != push && $GITHUB_EVENT_NAME != workflow_dispatch) ]]; then
@@ -159,7 +159,7 @@ jobs:
             *) echo '::error::pending-release-policy must be wait or refresh-unpublished.'; exit 1 ;;
           esac
           if [[ -n $replacement &&
-            (! $replacement =~ ^[a-f0-9]{40}$ || $GITHUB_EVENT_NAME != workflow_dispatch ||
+            (! $replacement =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ || $GITHUB_EVENT_NAME != workflow_dispatch ||
             ${RELEASE_RECOVERY:-false} != false) ]]; then
             printf '::error::Replacement requires a manual default-branch dispatch and a full pending source SHA.\n'
             exit 1

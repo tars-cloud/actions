@@ -19,8 +19,9 @@ const recordFiles =
     : [`${identity}/baseline.json`, `${identity}/crap-badge.json`];
 const allowedRecordPath = /^(?:[a-zA-Z0-9_-]{1,64}\/)?(?:baseline\.json|crap-badge\.json)$/;
 const artifactName = `cargo-crap-${identity}`;
+const fullSha = /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/;
 const sha = (value) => {
-  if (!/^[a-f0-9]{40}$/.test(value ?? "")) throw new Error("Expected a full commit SHA");
+  if (!fullSha.test(value ?? "")) throw new Error("Expected a full commit SHA");
   return value;
 };
 const out = (name, value) => {
@@ -135,7 +136,7 @@ function eligibleAncestors(workspace, rawWorkingDir, target) {
     revisions = git(workspace, ["rev-list", "--first-parent", "--max-count=21", target])
       .trim()
       .split("\n")
-      .filter((entry) => /^[a-f0-9]{40}$/.test(entry));
+      .filter((entry) => fullSha.test(entry));
   } catch {
     return [];
   }
@@ -324,8 +325,8 @@ async function comment() {
   else await request(`issues/${event.number}/comments`, "POST", { body });
 }
 const hash = (content) => createHash("sha256").update(content).digest("hex");
-const blobHash = (content) =>
-  createHash("sha1")
+const blobHash = (content, algorithm = "sha1") =>
+  createHash(algorithm)
     .update(`blob ${Buffer.byteLength(content)}\0`)
     .update(content)
     .digest("hex");
@@ -380,7 +381,8 @@ async function record() {
         throw new Error(`Managed branch ${managed} contains unexpected entry: ${entry.path}`);
       existingBlobs.set(entry.path, entry.sha);
     }
-    if (recordFiles.every((filePath, i) => existingBlobs.get(filePath) === blobHash(contents[i]))) {
+    const hashAlgorithm = revision.length === 64 ? "sha256" : "sha1";
+    if (recordFiles.every((filePath, i) => existingBlobs.get(filePath) === blobHash(contents[i], hashAlgorithm))) {
       console.log(`Recorded scores on ${managed} already match; no commit needed.`);
       out("records-branch", managed);
       out("records-commit", "");

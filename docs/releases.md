@@ -93,7 +93,7 @@ backwards. The release body contains up to five changelog highlights and a link 
 tag. It does not copy the entire changelog.
 
 Manual **Repository: Release Automation** dispatch remains available for publication retries and recovery. Select **trunk** and supply the full
-40-character merged release commit SHA as `commit`. Use the merged commit, not the release branch head or a later fix
+40- or 64-character merged release commit SHA as `commit`. Use the merged commit, not the release branch head or a later fix
 commit. For a publishing-tool fix, start a new dispatch from trunk after the fix merges so the run uses the corrected
 tooling. If publication stops after creating a tag or release, retry with the same candidate commit SHA. Existing tags
 must point to that exact commit; conflicting tags cause a failure. Published release notes are preserved on retries.

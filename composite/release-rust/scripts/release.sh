@@ -11,8 +11,8 @@ candidate | prepare | publish) ;;
 	exit 1
 	;;
 esac
-if [[ ! ${RELEASE_COMMIT:-} =~ ^[a-fA-F0-9]{40}$ ]]; then
-	printf '::error::commit-sha must be a full 40-character commit SHA.\n'
+if [[ ! ${RELEASE_COMMIT:-} =~ ^[a-fA-F0-9]{40}([a-fA-F0-9]{24})?$ ]]; then
+	printf '::error::commit-sha must be a full 40- or 64-character commit SHA.\n'
 	exit 1
 fi
 # Clean devenv shells discard the runner PATH; their profile lists declared tools.

@@ -78,7 +78,129 @@ pub(super) fn contracts(root: &Path) -> Result<()> {
     consumer_recovery_contracts(root)?;
     consumer_replacement_contracts(root)?;
     consumer_pending_contracts(root)?;
+    consumer_sha_contracts(root)?;
     trigger_scenarios(&steps[0])
+}
+
+fn consumer_sha_contracts(root: &Path) -> Result<()> {
+    let action: Value = serde_norway::from_str(&fs::read_to_string(
+        root.join("composite/release-rust/action.yaml"),
+    )?)?;
+    let mut scripts = Vec::new();
+    for operation in ["candidate", "prepare", "publish"] {
+        let workflow = load(root, &format!("rust-release-{operation}"))?;
+        let steps = workflow["jobs"]["release"]["steps"]
+            .as_array()
+            .context("release steps")?;
+        scripts.push((
+            operation,
+            operation != "publish",
+            steps[0]["run"]
+                .as_str()
+                .context("trigger script")?
+                .to_owned(),
+        ));
+    }
+    let action_trigger = action["runs"]["steps"][0]["run"]
+        .as_str()
+        .context("action trigger")?;
+    for operation in ["candidate", "prepare", "publish"] {
+        scripts.push((operation, operation != "publish", action_trigger.to_owned()));
+    }
+    let invalid_shas = [
+        "a".repeat(39),
+        "a".repeat(41),
+        "a".repeat(63),
+        "a".repeat(65),
+        "g".repeat(40),
+        "g".repeat(64),
+    ];
+    for (operation, supports_replacement, script) in scripts {
+        for valid in ["a".repeat(40), "b".repeat(64)] {
+            let output = Command::new("bash")
+                .args(["-euo", "pipefail", "-c", &script])
+                .env("ACTION_ROOT", root.join("composite/release-rust"))
+                .env("RELEASE_COMMIT", &valid)
+                .env("GITHUB_SHA", &valid)
+                .env("GITHUB_REF", "refs/heads/trunk")
+                .env("DEFAULT_BRANCH", "trunk")
+                .env("GITHUB_EVENT_NAME", "push")
+                .env("RELEASE_RECOVERY", "false")
+                .env("RELEASE_OPERATION", operation)
+                .env("RELEASE_PENDING_POLICY", "refresh-unpublished")
+                .env("RELEASE_RECOVER_PENDING", "false")
+                .env("RELEASE_REPLACE_UNPUBLISHED", "")
+                .output()?;
+            ensure!(
+                output.status.success(),
+                "{operation} trigger must accept full commit SHA of length {}",
+                valid.len()
+            );
+        }
+        for invalid in &invalid_shas {
+            let output = Command::new("bash")
+                .args(["-euo", "pipefail", "-c", &script])
+                .env("ACTION_ROOT", root.join("composite/release-rust"))
+                .env("RELEASE_COMMIT", invalid)
+                .env("GITHUB_SHA", invalid)
+                .env("GITHUB_REF", "refs/heads/trunk")
+                .env("DEFAULT_BRANCH", "trunk")
+                .env("GITHUB_EVENT_NAME", "push")
+                .env("RELEASE_RECOVERY", "false")
+                .env("RELEASE_OPERATION", operation)
+                .env("RELEASE_PENDING_POLICY", "refresh-unpublished")
+                .env("RELEASE_RECOVER_PENDING", "false")
+                .env("RELEASE_REPLACE_UNPUBLISHED", "")
+                .output()?;
+            ensure!(
+                !output.status.success(),
+                "{operation} trigger must reject invalid commit SHA {invalid}"
+            );
+        }
+        if supports_replacement {
+            let sha256_commit = "a".repeat(64);
+            let sha256_replaced = "b".repeat(64);
+            let output = Command::new("bash")
+                .args(["-euo", "pipefail", "-c", &script])
+                .env("ACTION_ROOT", root.join("composite/release-rust"))
+                .env("RELEASE_COMMIT", &sha256_commit)
+                .env("GITHUB_SHA", &sha256_commit)
+                .env("GITHUB_REF", "refs/heads/trunk")
+                .env("DEFAULT_BRANCH", "trunk")
+                .env("GITHUB_EVENT_NAME", "workflow_dispatch")
+                .env("RELEASE_RECOVERY", "false")
+                .env("RELEASE_OPERATION", operation)
+                .env("RELEASE_PENDING_POLICY", "refresh-unpublished")
+                .env("RELEASE_RECOVER_PENDING", "false")
+                .env("RELEASE_REPLACE_UNPUBLISHED", &sha256_replaced)
+                .output()?;
+            ensure!(
+                output.status.success(),
+                "{operation} trigger must accept 64-character SHA-256 replacement SHA"
+            );
+            for invalid in &invalid_shas {
+                let output = Command::new("bash")
+                    .args(["-euo", "pipefail", "-c", &script])
+                    .env("ACTION_ROOT", root.join("composite/release-rust"))
+                    .env("RELEASE_COMMIT", &sha256_commit)
+                    .env("GITHUB_SHA", &sha256_commit)
+                    .env("GITHUB_REF", "refs/heads/trunk")
+                    .env("DEFAULT_BRANCH", "trunk")
+                    .env("GITHUB_EVENT_NAME", "workflow_dispatch")
+                    .env("RELEASE_RECOVERY", "false")
+                    .env("RELEASE_OPERATION", operation)
+                    .env("RELEASE_PENDING_POLICY", "refresh-unpublished")
+                    .env("RELEASE_RECOVER_PENDING", "false")
+                    .env("RELEASE_REPLACE_UNPUBLISHED", invalid)
+                    .output()?;
+                ensure!(
+                    !output.status.success(),
+                    "{operation} trigger must reject invalid replacement SHA {invalid}"
+                );
+            }
+        }
+    }
+    Ok(())
 }
 
 fn consumer_pending_contracts(root: &Path) -> Result<()> {
