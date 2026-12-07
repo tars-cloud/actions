@@ -5,3 +5,7 @@ edition = "2024"
 
 [dependencies]
 cargo-crap = { workspace = true, optional = true }
+
+# Like a consumer, the fixture declares cargo-crap so the action installs its CLI, without using the crate.
+[lints.cargo]
+unused_dependencies = "allow"

@@ -95,7 +95,8 @@ in
         settings = {
           denyWarnings = true;
           allFeatures = true;
-          extraArgs = "--workspace --all-targets --locked";
+          # Also deny Cargo's own manifest warnings, which -D warnings does not cover.
+          extraArgs = "--workspace --all-targets --locked --config 'build.warnings=\"deny\"'";
         };
       };
       rustfmt = {

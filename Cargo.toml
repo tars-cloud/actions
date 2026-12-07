@@ -10,7 +10,7 @@ publish = false
 
 [workspace.dependencies]
 anyhow = "1.0"
-cargo-crap = "0.10"
+cargo-crap = "0.11"
 clap = { version = "4.6", features = ["derive"] }
 jsonschema = { version = "0.64", default-features = false }
 nix = { version = "0.32", features = ["signal", "process"] }
