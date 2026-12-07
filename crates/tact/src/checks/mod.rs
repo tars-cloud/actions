@@ -13,7 +13,7 @@ mod run_environment;
 mod runners;
 mod workflows;
 
-pub(crate) use metadata::pinned_upstream;
+pub(crate) use metadata::{is_full_commit_sha, pinned_upstream};
 
 use anyhow::Result;
 use clap::{Subcommand, ValueEnum};

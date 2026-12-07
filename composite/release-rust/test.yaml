@@ -28,7 +28,86 @@ tests:
     expect:
       exit: 1
       calls: []
-      stdout: "::error::commit-sha must be a full 40-character commit SHA.\n"
+      stdout: "::error::commit-sha must be a full 40- or 64-character commit SHA.\n"
+
+  - id: reject-39-char-commit
+    description: Reject 39-character commit SHAs before checking consumer tools.
+    command:
+      - bash
+      - composite/release-rust/scripts/release.sh
+    env:
+      RELEASE_COMMAND: candidate
+      RELEASE_COMMIT: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    expect:
+      exit: 1
+      calls: []
+      stdout: "::error::commit-sha must be a full 40- or 64-character commit SHA.\n"
+
+  - id: reject-41-char-commit
+    description: Reject 41-character commit SHAs before checking consumer tools.
+    command:
+      - bash
+      - composite/release-rust/scripts/release.sh
+    env:
+      RELEASE_COMMAND: candidate
+      RELEASE_COMMIT: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    expect:
+      exit: 1
+      calls: []
+      stdout: "::error::commit-sha must be a full 40- or 64-character commit SHA.\n"
+
+  - id: reject-63-char-commit
+    description: Reject 63-character commit SHAs before checking consumer tools.
+    command:
+      - bash
+      - composite/release-rust/scripts/release.sh
+    env:
+      RELEASE_COMMAND: candidate
+      RELEASE_COMMIT: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    expect:
+      exit: 1
+      calls: []
+      stdout: "::error::commit-sha must be a full 40- or 64-character commit SHA.\n"
+
+  - id: reject-65-char-commit
+    description: Reject 65-character commit SHAs before checking consumer tools.
+    command:
+      - bash
+      - composite/release-rust/scripts/release.sh
+    env:
+      RELEASE_COMMAND: candidate
+      RELEASE_COMMIT: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    expect:
+      exit: 1
+      calls: []
+      stdout: "::error::commit-sha must be a full 40- or 64-character commit SHA.\n"
+
+  - id: reject-non-hex-sha256-commit
+    description: Reject 64-character non-hex strings before checking consumer tools.
+    command:
+      - bash
+      - composite/release-rust/scripts/release.sh
+    env:
+      RELEASE_COMMAND: candidate
+      RELEASE_COMMIT: gggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggggg
+    expect:
+      exit: 1
+      calls: []
+      stdout: "::error::commit-sha must be a full 40- or 64-character commit SHA.\n"
+
+  - id: accept-sha256-commit
+    description: Accept 64-character SHA-256 commit SHAs and proceed to consumer tool checks.
+    command:
+      - bash
+      - composite/release-rust/scripts/release.sh
+    env:
+      RELEASE_COMMAND: candidate
+      RELEASE_COMMIT: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      RELEASE_PATH_BOUNDARY: /runner-only-boundary
+    expect:
+      exit: 1
+      calls: []
+      stdout: "::error::Add cargo to the consumer devenv environment and update its lockfile.\n"
 
   - id: missing-consumer-tool
     description: Explain how to add missing tools without installing a replacement.

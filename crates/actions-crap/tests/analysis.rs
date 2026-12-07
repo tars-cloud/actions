@@ -15,14 +15,19 @@ struct Fixture {
 
 impl Fixture {
     fn new() -> Self {
+        Self::with_object_format("sha1")
+    }
+
+    fn with_object_format(object_format: &str) -> Self {
         let directory = tempfile::tempdir().unwrap();
         let project = directory.path().join("project");
         fs::create_dir_all(project.join("src")).unwrap();
         fs::create_dir_all(project.join(".cargo")).unwrap();
         fs::create_dir(directory.path().join("bin")).unwrap();
         fs::write(project.join("README.md"), "# fixture\n").unwrap();
+        let object_format_arg = format!("--object-format={object_format}");
         for args in [
-            vec!["init", "-b", "trunk"],
+            vec!["init", &object_format_arg, "-b", "trunk"],
             vec!["config", "user.name", "Fixture"],
             vec!["config", "user.email", "fixture@example.invalid"],
             vec!["add", "README.md"],
@@ -1123,4 +1128,45 @@ checksum = "1111"
     assert_eq!(reused_debt_result["quality"], "fail");
     assert_eq!(reused_debt_result["severity"], "error");
     assert_eq!(reused_debt_result["above_threshold"], 1);
+}
+
+#[test]
+fn sha256_repository_measures_and_compares_full_64_character_commits() {
+    let fixture = Fixture::with_object_format("sha256");
+    assert_eq!(fixture.revision.len(), 64);
+    assert_eq!(fixture.initial.len(), 64);
+
+    let baseline = fixture.analyze("measure", Path::new(""));
+    let metadata = read(baseline.join("metadata.json"));
+    assert_eq!(metadata["complete"], true);
+    assert_eq!(metadata["commit"], fixture.revision);
+
+    let compared = fixture.analyze("compare", &baseline);
+    let result = read(compared.join("result.json"));
+    assert_eq!(result["quality"], "pass");
+    assert_eq!(result["severity"], "warning");
+    assert_eq!(result["baseline_source"], "artifact");
+    assert_eq!(result["commit"], fixture.revision);
+    assert_eq!(result["baseline_commit"], fixture.revision);
+
+    for invalid in [
+        "a".repeat(39),
+        "a".repeat(41),
+        "a".repeat(63),
+        "a".repeat(65),
+        "g".repeat(40),
+        "g".repeat(64),
+    ] {
+        let output = fixture
+            .command("measure", Path::new(""))
+            .env("CRAP_COMMIT", &invalid)
+            .output()
+            .unwrap();
+        assert!(!output.status.success(), "{invalid}");
+        assert!(
+            String::from_utf8_lossy(&output.stderr).contains("expected a full commit SHA"),
+            "{invalid}: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
 }

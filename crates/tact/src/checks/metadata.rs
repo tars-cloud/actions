@@ -17,12 +17,14 @@ const UPSTREAM_ACTIONS: [&str; 12] = [
     "cachix/install-nix-action",
     "actions/checkout",
 ];
+pub(crate) fn is_full_commit_sha(revision: &str) -> bool {
+    matches!(revision.len(), 40 | 64) && revision.bytes().all(|c| c.is_ascii_hexdigit())
+}
+
 pub(crate) fn pinned_upstream(reference: &str) -> bool {
     // Revisions live in YAML so Dependabot can update them without a second pin list.
     reference.split_once('@').is_some_and(|(action, revision)| {
-        UPSTREAM_ACTIONS.contains(&action)
-            && revision.len() == 40
-            && revision.chars().all(|c| c.is_ascii_hexdigit())
+        UPSTREAM_ACTIONS.contains(&action) && is_full_commit_sha(revision)
     })
 }
 fn load(path: impl AsRef<Path>) -> Result<Value> {
@@ -251,14 +253,23 @@ mod tests {
 
     #[test]
     fn dependabot_can_update_allowed_actions_to_new_full_shas() {
-        let revision = "2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2";
-        for action in UPSTREAM_ACTIONS {
-            assert!(pinned_upstream(&format!("{action}@{revision}")), "{action}");
+        for revision in [
+            "2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2",
+            "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+        ] {
+            for action in UPSTREAM_ACTIONS {
+                assert!(pinned_upstream(&format!("{action}@{revision}")), "{action}");
+            }
         }
     }
 
     #[test]
     fn upstream_actions_reject_mutable_refs_and_unapproved_sources() {
+        let len39 = format!("actions/checkout@{}", "a".repeat(39));
+        let len41 = format!("actions/checkout@{}", "a".repeat(41));
+        let len63 = format!("actions/checkout@{}", "a".repeat(63));
+        let len65 = format!("actions/checkout@{}", "a".repeat(65));
+        let bad64 = format!("actions/checkout@{}", "g".repeat(64));
         for reference in [
             "actions/checkout",
             "actions/checkout@",
@@ -266,6 +277,11 @@ mod tests {
             "actions/checkout@main",
             "actions/checkout@2892aa5",
             "actions/checkout@gggggggggggggggggggggggggggggggggggggggg",
+            &len39,
+            &len41,
+            &len63,
+            &len65,
+            &bad64,
             "actions/checkout@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2/extra",
             "unapproved/checkout@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2",
             "github/codeql-action/unknown@2892aa5e19bbd11bc0cff5427e3b750a04d9e3c2",

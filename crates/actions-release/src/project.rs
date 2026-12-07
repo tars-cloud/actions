@@ -117,8 +117,8 @@ pub(crate) fn convco_config(revision: &str) -> Result<String> {
 
 pub(crate) fn full_sha(sha: &str) -> Result<()> {
     ensure!(
-        sha.len() == 40 && sha.bytes().all(|b| b.is_ascii_hexdigit()),
-        "use the full 40-character commit SHA"
+        matches!(sha.len(), 40 | 64) && sha.bytes().all(|b| b.is_ascii_hexdigit()),
+        "use the full 40- or 64-character commit SHA"
     );
     Ok(())
 }
@@ -223,5 +223,36 @@ mod tests {
         let notes = notes("tars-cloud/actions", "v1.2.3", changelog);
         assert!(notes.contains("- A wrapped\n  description ([commit](url))"));
         assert!(!notes.contains("- old"));
+    }
+
+    #[test]
+    fn full_sha_accepts_sha1_and_sha256_and_rejects_invalid_values() {
+        for valid in [
+            "a".repeat(40),
+            "0123456789abcdef0123456789ABCDEF01234567".to_owned(),
+            "b".repeat(64),
+            "0123456789abcdef0123456789abcdef0123456789ABCDEF0123456789abcdef".to_owned(),
+        ] {
+            assert!(full_sha(&valid).is_ok(), "{valid}");
+        }
+        for invalid in [
+            String::new(),
+            "main".to_owned(),
+            "a".repeat(7),
+            "a".repeat(39),
+            "a".repeat(41),
+            "a".repeat(63),
+            "a".repeat(65),
+            "g".repeat(40),
+            "g".repeat(64),
+            format!("{}z", "a".repeat(39)),
+            format!("{}z", "a".repeat(63)),
+        ] {
+            let error = full_sha(&invalid).unwrap_err().to_string();
+            assert!(
+                error.contains("40- or 64-character commit SHA"),
+                "{invalid}: {error}"
+            );
+        }
     }
 }

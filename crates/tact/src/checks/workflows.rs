@@ -176,8 +176,7 @@ fn consumer_example_contract(root: &Path, name: &str) -> Result<()> {
             .split_once('@')
             .context("example revision")?;
         ensure!(
-            revision == "v4"
-                || (revision.len() == 40 && revision.chars().all(|c| c.is_ascii_hexdigit())),
+            revision == "v4" || super::metadata::is_full_commit_sha(revision),
             "example needs the v4 release alias or full SHA"
         );
         let target = load(root, path)?;

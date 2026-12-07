@@ -116,7 +116,7 @@ steps:
 
 `status-context` defaults to the workflow name; choose distinct contexts for independent reports and matrix entries.
 `repository` defaults to the current repository. `sha` defaults to the PR head SHA, otherwise the workflow SHA; an
-override must be a full 40-character commit SHA. `run-url` defaults to the workflow run URL and is used in the summary
+override must be a full 40- or 64-character commit SHA. `run-url` defaults to the workflow run URL and is used in the summary
 and commit status. Commit statuses map `success` to success, `failure` to failure, and `cancelled` or
 required/all-skipped results to error. Allowed skips alongside a success produce a success status. When a reporting step
 publishes a commit status inside a cancellable job, use `if: always() && !cancelled()` on the step so a cancelled

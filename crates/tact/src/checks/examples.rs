@@ -45,8 +45,7 @@ pub(super) fn check(root: &Path, action: &str) -> Result<()> {
                             .strip_prefix('v')
                             .is_some_and(|major| !major.is_empty()
                                 && major.bytes().all(|c| c.is_ascii_digit())))
-                            || (version.len() == 40
-                                && version.chars().all(|c| c.is_ascii_hexdigit())),
+                            || super::metadata::is_full_commit_sha(version),
                         "example needs the next release alias or a reviewed full SHA"
                     );
                     let metadata: Value = serde_norway::from_str(&fs::read_to_string(
@@ -172,6 +171,44 @@ mod tests {
         check(root.path(), "composite/sample")?;
         fs::write(action.join("action.yaml"), "---\noutputs: {}\n")?;
         assert!(check(root.path(), "composite/sample").is_err());
+        Ok(())
+    }
+
+    #[test]
+    fn example_contract_accepts_sha1_and_sha256_pins_and_rejects_invalid_lengths() -> Result<()> {
+        let scratch = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.tars/scratch/examples");
+        fs::create_dir_all(&scratch)?;
+        let root = tempfile::tempdir_in(scratch)?;
+        let action = root.path().join("composite/sample");
+        fs::create_dir_all(&action)?;
+        fs::write(action.join("action.yaml"), "---\noutputs: {}\n")?;
+        for valid in ["a".repeat(40), "b".repeat(64)] {
+            let workflow = json!({"on":{"workflow_dispatch":{}},"jobs":{"sample":{"steps":[
+                {"id":"setup","name":"Prepare","uses":format!("tars-cloud/actions/composite/sample@{valid}")}
+            ]}}});
+            fs::write(
+                action.join("example.yaml"),
+                format!("---\n{}", serde_norway::to_string(&workflow)?),
+            )?;
+            check(root.path(), "composite/sample")?;
+        }
+        for invalid in [
+            "a".repeat(39),
+            "a".repeat(41),
+            "a".repeat(63),
+            "a".repeat(65),
+            "g".repeat(40),
+            "g".repeat(64),
+        ] {
+            let workflow = json!({"on":{"workflow_dispatch":{}},"jobs":{"sample":{"steps":[
+                {"id":"setup","name":"Prepare","uses":format!("tars-cloud/actions/composite/sample@{invalid}")}
+            ]}}});
+            fs::write(
+                action.join("example.yaml"),
+                format!("---\n{}", serde_norway::to_string(&workflow)?),
+            )?;
+            assert!(check(root.path(), "composite/sample").is_err(), "{invalid}");
+        }
         Ok(())
     }
 }

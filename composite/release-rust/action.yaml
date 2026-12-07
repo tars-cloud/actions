@@ -115,7 +115,7 @@ runs:
       run: |
         source "$ACTION_ROOT/scripts/debug.sh"
         debug_start release-context
-        if [[ ! $RELEASE_COMMIT =~ ^[a-fA-F0-9]{40}$ ||
+        if [[ ! $RELEASE_COMMIT =~ ^[a-fA-F0-9]{40}([a-fA-F0-9]{24})?$ ||
           ($RELEASE_COMMIT != "$GITHUB_SHA" && $RELEASE_RECOVERY != true) ||
           ($RELEASE_RECOVERY == true && ($GITHUB_EVENT_NAME != workflow_dispatch || $RELEASE_OPERATION == prepare)) ||
           $GITHUB_REF != "refs/heads/$DEFAULT_BRANCH" ||
@@ -140,7 +140,7 @@ runs:
         esac
         replacement=${RELEASE_REPLACE_UNPUBLISHED:-}
         if [[ -n $replacement &&
-          (! $replacement =~ ^[a-f0-9]{40}$ || $GITHUB_EVENT_NAME != workflow_dispatch ||
+          (! $replacement =~ ^[a-f0-9]{40}([a-f0-9]{24})?$ || $GITHUB_EVENT_NAME != workflow_dispatch ||
           $RELEASE_RECOVERY != false || $RELEASE_OPERATION == publish) ]]; then
           printf '::error::Replace an unpublished candidate only through a manual default-branch preparation.\n'
           exit 1

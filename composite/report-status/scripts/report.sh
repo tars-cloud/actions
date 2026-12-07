@@ -152,7 +152,7 @@ if [[ ${REPORT_PUBLISH:-false} == true && $invalid == false ]]; then
 		report_error 'gh is not available in PATH; commit status was not published.'
 	elif [[ -z ${GH_TOKEN:-} ]]; then
 		report_error 'github-token is required for commit status publication.'
-	elif [[ ! ${REPORT_REPOSITORY:-} =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ || ! ${REPORT_SHA:-} =~ ^[a-fA-F0-9]{40}$ || -z ${REPORT_CONTEXT:-} ]]; then
+	elif [[ ! ${REPORT_REPOSITORY:-} =~ ^[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+$ || ! ${REPORT_SHA:-} =~ ^[a-fA-F0-9]{40}([a-fA-F0-9]{24})?$ || -z ${REPORT_CONTEXT:-} ]]; then
 		report_error 'Publication requires an owner/repo repository, full commit SHA and nonempty status-context.'
 	else
 		case $result in

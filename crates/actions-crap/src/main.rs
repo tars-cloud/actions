@@ -37,7 +37,7 @@ fn execute(cwd: &Path, program: &str, args: &[String]) -> Result<()> {
 
 fn sha(value: &str) -> Result<()> {
     ensure!(
-        value.len() == 40 && value.bytes().all(|b| b.is_ascii_hexdigit()),
+        matches!(value.len(), 40 | 64) && value.bytes().all(|b| b.is_ascii_hexdigit()),
         "expected a full commit SHA"
     );
     Ok(())
@@ -2232,5 +2232,32 @@ unix-helper = { path = "crates/unix", version = "~0.1.0" }
         assert_eq!(debt_verdict["above_threshold"], 1);
         assert_eq!(reused_note(None), "");
         assert!(reused_note(Some("abc")).contains("`abc`"));
+    }
+
+    #[test]
+    fn sha_accepts_full_sha1_and_sha256_and_rejects_invalid_values() {
+        for valid in [
+            "a".repeat(40),
+            "0123456789abcdef0123456789ABCDEF01234567".to_owned(),
+            "b".repeat(64),
+            "0123456789abcdef0123456789abcdef0123456789ABCDEF0123456789abcdef".to_owned(),
+        ] {
+            assert!(sha(&valid).is_ok(), "{valid}");
+        }
+        for invalid in [
+            String::new(),
+            "main".to_owned(),
+            "a".repeat(7),
+            "a".repeat(39),
+            "a".repeat(41),
+            "a".repeat(63),
+            "a".repeat(65),
+            "g".repeat(40),
+            "g".repeat(64),
+            format!("{}z", "a".repeat(39)),
+            format!("{}z", "a".repeat(63)),
+        ] {
+            assert!(sha(&invalid).is_err(), "{invalid}");
+        }
     }
 }

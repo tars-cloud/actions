@@ -245,8 +245,7 @@ fn consumer_action(repository: &str, revision: &str) -> Result<serde_json::Value
                 && part
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || "-_.".contains(c)))
-            && revision.len() == 40
-            && revision.chars().all(|c| c.is_ascii_hexdigit()),
+            && crate::checks::is_full_commit_sha(revision),
         "consumer fixture requires owner/repository and a full commit SHA"
     );
     let reference = |action| format!("{repository}/composite/{action}@{revision}");
@@ -334,21 +333,35 @@ mod tests {
 
     #[test]
     fn remote_consumer_requires_immutable_references() -> Result<()> {
-        for revision in ["trunk", "${{ github.sha }}", "abcd"] {
-            assert!(consumer_action("example/actions", revision).is_err());
-        }
-        let revision = "a".repeat(40);
-        assert!(consumer_action("../example/actions", &revision).is_err());
-        let action = consumer_action("example/actions", &revision)?;
-        for step in action["runs"]["steps"].as_array().unwrap() {
-            let reference = step["uses"].as_str().unwrap();
-            assert!(reference.starts_with("example/actions/composite/"));
-            assert!(reference.ends_with(&format!("@{revision}")));
-            assert_eq!(
-                step["with"]["working-directory"],
-                "consumer-checkout/tests/fixtures/flakes"
+        for revision in [
+            "trunk".to_owned(),
+            "${{ github.sha }}".to_owned(),
+            "abcd".to_owned(),
+            "a".repeat(39),
+            "a".repeat(41),
+            "a".repeat(63),
+            "a".repeat(65),
+            "g".repeat(40),
+            "g".repeat(64),
+        ] {
+            assert!(
+                consumer_action("example/actions", &revision).is_err(),
+                "{revision}"
             );
-            assert_eq!(step["with"]["system"], "${{ inputs.system }}");
+        }
+        for revision in ["a".repeat(40), "b".repeat(64)] {
+            assert!(consumer_action("../example/actions", &revision).is_err());
+            let action = consumer_action("example/actions", &revision)?;
+            for step in action["runs"]["steps"].as_array().unwrap() {
+                let reference = step["uses"].as_str().unwrap();
+                assert!(reference.starts_with("example/actions/composite/"));
+                assert!(reference.ends_with(&format!("@{revision}")));
+                assert_eq!(
+                    step["with"]["working-directory"],
+                    "consumer-checkout/tests/fixtures/flakes"
+                );
+                assert_eq!(step["with"]["system"], "${{ inputs.system }}");
+            }
         }
         Ok(())
     }
