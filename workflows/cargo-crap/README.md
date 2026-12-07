@@ -18,7 +18,7 @@ Otherwise, declare it in the project's Cargo.toml and commit the updated Cargo.l
 
 ```toml
 [dev-dependencies]
-cargo-crap = "0.10"
+cargo-crap = "0.11"
 ```
 
 For a workspace, declare the shared version and inherit it in at least one member:
@@ -26,7 +26,7 @@ For a workspace, declare the shared version and inherit it in at least one membe
 ```toml
 # Workspace Cargo.toml
 [workspace.dependencies]
-cargo-crap = "0.10"
+cargo-crap = "0.11"
 ```
 
 ```toml
@@ -47,7 +47,7 @@ An optional normal dependency is also supported:
 
 ```toml
 [dependencies]
-cargo-crap = { version = "0.10", optional = true }
+cargo-crap = { version = "0.11", optional = true }
 ```
 
 This avoids compiling the tool's library during project tests unless the caller enables its feature.
@@ -221,7 +221,7 @@ cargo crap --workspace --lcov lcov.info
 ```
 
 Do not add full coverage runs to commit hooks.
-Upstream documentation: [regression gate](https://github.com/minikin/cargo-crap/blob/v0.10.0/docs/guides/regression-gate.md), [badge](https://github.com/minikin/cargo-crap/blob/v0.10.0/docs/guides/badge.md), and [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov).
+Upstream documentation: [regression gate](https://github.com/minikin/cargo-crap/blob/v0.11.0/docs/guides/regression-gate.md), [badge](https://github.com/minikin/cargo-crap/blob/v0.11.0/docs/guides/badge.md), and [cargo-llvm-cov](https://github.com/taiki-e/cargo-llvm-cov).
 
 ## Common Project Setup
 
