@@ -2,7 +2,15 @@
 
 # Changelog
 
-## [v4.1.0](https://github.com/tars-cloud/actions/compare/v4.0.0...f9245de9761b3b0d6a6a56c895030eefe94841be) (2026-12-07)
+## [v4.2.0](https://github.com/tars-cloud/actions/compare/v4.1.0...6c16bd930a413662d8971fb64764040bce2c7267) (2026-12-08)
+
+### Features
+
+- support SHA-256 Git repositories (#320)
+  ([6c16bd9](https://github.com/tars-cloud/actions/commit/6c16bd930a413662d8971fb64764040bce2c7267)),
+  closes [#320](https://github.com/tars-cloud/actions/issues/320)
+
+## [v4.1.0](https://github.com/tars-cloud/actions/compare/v4.0.0...v4.1.0) (2026-12-07)
 
 ### Features
 
