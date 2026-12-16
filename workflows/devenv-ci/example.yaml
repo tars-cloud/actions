@@ -3,6 +3,9 @@
 name: CI
 on:
   pull_request: {}
+  merge_group:
+    types:
+      - checks_requested
   push:
     branches:
       - trunk
@@ -26,7 +29,7 @@ jobs:
         architecture:
           - AMD64
           - ARM64
-    uses: tars-cloud/actions/.github/workflows/devenv-ci.yaml@v4
+    uses: tars-cloud/actions/.github/workflows/devenv-ci.yaml@v5
     with:
       runner-architecture: ${{ matrix.architecture }}
     secrets:

@@ -11,7 +11,10 @@ on:
     branches:
       - trunk
   schedule:
+    # Daily Trivy vulnerability scan.
     - cron: "30 1 * * *"
+    # Weekly CodeQL analysis.
+    - cron: "30 2 * * 0"
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,10 +25,174 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   # -------------------------------------------------
+  # Classify SecOps Scope
+  # -------------------------------------------------
+  classify:
+    name: Classify SecOps Scope
+    runs-on:
+      ${{ fromJSON((vars.TARS_CLOUD_RUNNER_TYPE == 'self-hosted' && (vars.TARS_CLOUD_RUNNER_AMD64 ||
+      '["self-hosted","linux","x64"]')) || '"ubuntu-24.04"') }}
+    timeout-minutes: 10
+    outputs:
+      trivy: ${{ steps.classify.outputs.trivy }}
+      codeql: ${{ steps.classify.outputs.codeql }}
+      change-detection: ${{ steps.classify.outputs.change-detection }}
+    steps:
+      - id: validate_runner
+        name: Validate Runner Configuration
+        shell: bash
+        env:
+          RUNNER_TYPE: ${{ vars.TARS_CLOUD_RUNNER_TYPE }}
+          RUNNER_ARCHITECTURE: AMD64
+        run: |
+          case "$RUNNER_TYPE" in
+            ''|saas|self-hosted) ;;
+            *) echo '::error::TARS_CLOUD_RUNNER_TYPE must be empty, saas or self-hosted.'; exit 1 ;;
+          esac
+          case "$RUNNER_ARCHITECTURE" in
+            AMD64|ARM64) ;;
+            *) echo '::error::runner-architecture must be AMD64 or ARM64.'; exit 1 ;;
+          esac
+
+      - id: check_out_repository
+        name: Check Out Repository Diff Context
+        if: github.event_name != 'schedule' && github.event_name != 'workflow_dispatch'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - id: classify
+        name: Determine Trivy and CodeQL Scope
+        shell: bash
+        env:
+          EVENT_SCHEDULE: ${{ github.event.schedule }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          if [[ $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            printf 'trivy=true\ncodeql=true\nchange-detection=false\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+            if [[ $EVENT_SCHEDULE == '30 2 * * 0' ]]; then
+              printf 'trivy=false\ncodeql=true\nchange-detection=false\n' >> "$GITHUB_OUTPUT"
+            else
+              printf 'trivy=true\ncodeql=false\nchange-detection=false\n' >> "$GITHUB_OUTPUT"
+            fi
+            exit 0
+          fi
+          base=''
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              if git rev-parse --verify --quiet HEAD^2 >/dev/null 2>&1; then
+                base=$(git rev-parse HEAD^1)
+              else
+                base=${PR_BASE_SHA:-}
+              fi
+              ;;
+            merge_group) base=${MERGE_GROUP_BASE_SHA:-} ;;
+            push)
+              if [[ -n ${EVENT_BEFORE:-} && ! $EVENT_BEFORE =~ ^0+$ ]]; then
+                base=$EVENT_BEFORE
+              elif git rev-parse --verify --quiet HEAD~1 >/dev/null 2>&1; then
+                base=$(git rev-parse HEAD~1)
+              fi
+              ;;
+          esac
+          if [[ -n $base ]] && ! git cat-file -e "${base}^{commit}" >/dev/null 2>&1; then
+            git fetch --no-tags --depth=1 origin "$base" >/dev/null 2>&1 || true
+          fi
+          if [[ -z $base ]] || ! git cat-file -e "${base}^{commit}" >/dev/null 2>&1; then
+            printf 'trivy=true\ncodeql=true\nchange-detection=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          normalize_cargo_toml() {
+            sed -E 's/^([[:space:]]*version[[:space:]]*=[[:space:]]*)"[^"]*"/\1"0.0.0"/'
+          }
+          normalize_cargo_lock() {
+            awk '
+              {
+                lines[NR] = $0
+                if ($0 ~ /^\[\[package\]\][[:space:]]*$/) {
+                  if (in_pkg && !has_source && pkg_name != "" && pkg_ver != "") {
+                    local_ver[pkg_name] = pkg_ver
+                    if (ver_line > 0) local_ver_line[ver_line] = 1
+                  }
+                  in_pkg = 1; has_source = 0; pkg_name = ""; pkg_ver = ""; ver_line = 0
+                } else if (in_pkg) {
+                  if ($0 ~ /^source[[:space:]]*=/) has_source = 1
+                  else if ($0 ~ /^name[[:space:]]*=[[:space:]]*"[^"]+"/) {
+                    pkg_name = $0; sub(/^[^"]*"/, "", pkg_name); sub(/".*$/, "", pkg_name)
+                  } else if ($0 ~ /^version[[:space:]]*=[[:space:]]*"[^"]+"/) {
+                    pkg_ver = $0; sub(/^[^"]*"/, "", pkg_ver); sub(/".*$/, "", pkg_ver); ver_line = NR
+                  }
+                }
+              }
+              END {
+                if (in_pkg && !has_source && pkg_name != "" && pkg_ver != "") {
+                  local_ver[pkg_name] = pkg_ver
+                  if (ver_line > 0) local_ver_line[ver_line] = 1
+                }
+                for (i = 1; i <= NR; i++) {
+                  line = lines[i]
+                  if (i in local_ver_line) {
+                    sub(/"[^"]+"/, "\"0.0.0\"", line)
+                  } else if (line ~ /"[^" ]+ [^" ]+"/) {
+                    for (name in local_ver) {
+                      target = "\"" name " " local_ver[name] "\""
+                      pos = index(line, target)
+                      if (pos > 0) {
+                        line = substr(line, 1, pos - 1) "\"" name " 0.0.0\"" substr(line, pos + length(target))
+                      }
+                    }
+                  }
+                  print line
+                }
+              }
+            '
+          }
+          mapfile -d '' -t changed_files < <(git diff --name-only -z "$base" HEAD)
+          release_only=true
+          if ((${#changed_files[@]} == 0)); then
+            release_only=false
+          fi
+          for file in "${changed_files[@]}"; do
+            [[ -n $file ]] || continue
+            case "$file" in
+              CHANGELOG.md) ;;
+              Cargo.toml)
+                left=$(git show "${base}:Cargo.toml" 2>/dev/null | normalize_cargo_toml) || { release_only=false; break; }
+                right=$(git show "HEAD:Cargo.toml" 2>/dev/null | normalize_cargo_toml) || { release_only=false; break; }
+                if [[ $left != "$right" ]]; then release_only=false; break; fi
+                ;;
+              Cargo.lock)
+                left=$(git show "${base}:Cargo.lock" 2>/dev/null | normalize_cargo_lock) || { release_only=false; break; }
+                right=$(git show "HEAD:Cargo.lock" 2>/dev/null | normalize_cargo_lock) || { release_only=false; break; }
+                if [[ $left != "$right" ]]; then release_only=false; break; fi
+                ;;
+              *)
+                release_only=false
+                break
+                ;;
+            esac
+          done
+          if [[ $release_only == true ]]; then
+            echo '::notice::Skipping SecOps scans for release-only version and changelog update.'
+            printf 'Skipped SecOps scans: release-only version and changelog diff.\n' >> "$GITHUB_STEP_SUMMARY"
+            printf 'trivy=false\ncodeql=false\nchange-detection=true\n' >> "$GITHUB_OUTPUT"
+          else
+            printf 'trivy=true\ncodeql=true\nchange-detection=true\n' >> "$GITHUB_OUTPUT"
+          fi
+
+  # -------------------------------------------------
   # Trivy
   # -------------------------------------------------
   trivy:
     name: Trivy
+    needs: classify
+    if: needs.classify.outputs.trivy == 'true'
     uses: ./.github/workflows/trivy.yaml
     with:
       type: devenv
@@ -33,6 +200,7 @@ jobs:
       gate-config-file: .github/trivy/gate.yaml
       timeout-minutes: 90
       sarif-category: repository-trivy
+      change-detection: ${{ needs.classify.outputs.change-detection == 'true' }}
     secrets:
       TARS_CLOUD_S3_ACCESS_KEY: ${{ secrets.TARS_CLOUD_S3_ACCESS_KEY }}
       TARS_CLOUD_S3_SECRET_ACCESS_KEY: ${{ secrets.TARS_CLOUD_S3_SECRET_ACCESS_KEY }}
@@ -43,11 +211,14 @@ jobs:
   # -------------------------------------------------
   codeql:
     name: CodeQL
+    needs: classify
+    if: needs.classify.outputs.codeql == 'true'
     uses: ./.github/workflows/codeql.yaml
     with:
       type: devenv
       languages: '["actions", "rust", "javascript-typescript"]'
       timeout-minutes: 180
+      change-detection: ${{ needs.classify.outputs.change-detection == 'true' }}
     secrets:
       TARS_CLOUD_S3_ACCESS_KEY: ${{ secrets.TARS_CLOUD_S3_ACCESS_KEY }}
       TARS_CLOUD_S3_SECRET_ACCESS_KEY: ${{ secrets.TARS_CLOUD_S3_SECRET_ACCESS_KEY }}

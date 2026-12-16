@@ -6,7 +6,7 @@ The next completed baseline measurement becomes authoritative for comparisons, i
 Those scores still fail the absolute threshold gate until reduced.
 
 Copy [example.yaml](example.yaml) into your repository.
-The example targets the `v4` release alias; pin a published release's full commit SHA for production.
+The example targets the `v5` release alias; pin a published release's full commit SHA for production.
 
 ## Declare the Tools
 
@@ -164,7 +164,8 @@ Partial source/LCOV mismatch diagnostics remain in the JSON; zero overlap and em
 Fork and Dependabot PRs receive summaries and artifacts without comment writes or App secrets.
 Comment publication checks the current PR head and skips superseded results.
 
-Inputs also include `job-name`, JSON `runs-on`, `timeout-minutes`, `system` and `devenv-installable`.
+Inputs also include `job-name`, JSON `runs-on`, `timeout-minutes`, `system`, `devenv-installable`, `change-detection` (default `true`), `include-paths` and `exclude-paths`.
+When `change-detection` is enabled, a trusted same-repository `pull_request` or `merge_group` artifact with an identical Git tree SHA (or an unchanged-input baseline ancestor) is reused before cache restoration, environment setup and coverage compilation, and the `record` job is skipped when the `crap` branch already matches.
 Outputs include `complete`, `quality`, `severity`, `result` JSON, `commit`, `baseline-commit`, `artifact-id`, `records-branch` and `records-commit`.
 `quality` remains `pass|fail`; `severity` distinguishes `info`, `warning` and `error`, and `result.above_threshold` counts all current offenders.
 Callers must permit `contents: write`, `actions: read` and `pull-requests: write` when recording with `GITHUB_TOKEN`, as shown in the example (or `contents: read` when supplying a GitHub App or setting `publish-records: false`).

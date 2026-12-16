@@ -7,7 +7,7 @@ The workflow calls this repository's free-disk-space, setup-cache, setup-devenv,
 It never downloads an independent Trivy binary.
 Projects with `clean.enabled` must retain the [Trivy environment variables](../../docs/clean-environments.md).
 
-The example targets the `v4` release alias.
+The example targets the `v5` release alias.
 For production, pin a published release's full commit SHA and add its version as a same-line comment for Dependabot.
 Change the example's branch filters and language selection for your repository.
 
@@ -46,6 +46,9 @@ The reusable workflow inherits the caller's permissions and does not elevate the
 - `submodules`: default `false`; `true` checks out submodules recursively.
 - `publish-status`: default `false`; enable only when the caller grants `statuses: write` and provides `gh` on the runner.
 - `status-context`: optional commit status name, default `Trivy Scan`.
+- `change-detection`: default `true`; skip scans on `pull_request`, `merge_group` and `push` when only documentation or excluded paths changed (always bypassed on `schedule` and `workflow_dispatch`).
+- `include-paths`: optional newline-separated path globs that always trigger Trivy scanning.
+- `exclude-paths`: optional newline-separated path globs ignored during change detection (`include-paths` takes precedence).
 
 Environment and scan paths must remain within the checkout.
 Configuration and scan targets must remain within the selected environment directory.

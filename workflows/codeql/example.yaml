@@ -12,6 +12,9 @@ on:
       - trunk
       - main
       - master
+  merge_group:
+    types:
+      - checks_requested
   schedule:
     - cron: "23 4 * * 0"
   workflow_dispatch: {}
@@ -28,7 +31,7 @@ jobs:
   # -------------------------------------------------
   codeql:
     name: CodeQL Analysis
-    uses: tars-cloud/actions/.github/workflows/codeql.yaml@v4
+    uses: tars-cloud/actions/.github/workflows/codeql.yaml@v5
     with:
       type: devenv
       languages: '["actions", "rust"]'

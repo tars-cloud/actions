@@ -96,8 +96,9 @@ pub(super) fn run(root: &Path) -> Result<()> {
     );
     let test = super::workflows::step(&workflow, "ci", "run_tests")?;
     ensure!(
-        test["if"] == "always() && steps.set_up_project.outcome == 'success'",
-        "tests must run after failed lint, but not after failed setup"
+        test["if"]
+            == "always() && steps.detect_changes.outputs.should-run == 'true' && steps.set_up_project.outcome == 'success'",
+        "tests must run after failed lint, but not after failed setup or skipped changes"
     );
     ensure!(
         test["with"]["mode"]

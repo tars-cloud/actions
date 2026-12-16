@@ -3,7 +3,7 @@ name: Cargo CRAP GitHub State
 description: Resolve trusted revisions and publish completed CRAP reports without executing consumer code.
 inputs:
   phase:
-    description: resolve, find-baseline, comment, or record.
+    description: resolve, find-baseline, fast-reuse, comment, or record.
     required: true
   token:
     description: Repository-scoped API token.
@@ -14,6 +14,15 @@ inputs:
   baseline-commit:
     description: Captured baseline commit for artifact lookup.
     default: ""
+  head-commit:
+    description: PR head recorded for publisher freshness checks.
+    default: ""
+  operation:
+    description: Resolved operation, measure or compare.
+    default: measure
+  bootstrapped:
+    description: Whether the managed records branch already contains a baseline for this analysis-id.
+    default: "false"
   working-directory:
     description: Consumer Cargo project directory relative to the checkout.
     default: "."
@@ -26,6 +35,42 @@ inputs:
   records-branch:
     description: Managed orphan branch; alternate reserved fixture branches are used only by lifecycle tests.
     default: crap
+  change-detection:
+    description: Skip fresh measurement when a compatible artifact matches the tree or unchanged inputs.
+    default: "true"
+  include-paths:
+    description: Additional newline-separated path globs that always trigger fresh Cargo CRAP measurement.
+    default: ""
+  exclude-paths:
+    description: Additional newline-separated path globs ignored during Cargo CRAP change detection.
+    default: ""
+  threshold:
+    description: Any function strictly above this score fails CI.
+    default: "30"
+  epsilon:
+    description: Existing function score increase tolerance.
+    default: "0.01"
+  strict-bootstrap:
+    description: Enforce the absolute threshold even without a recorded baseline on the crap branch.
+    default: "false"
+  packages:
+    description: JSON array of Cargo packages; empty selects the full workspace.
+    default: "[]"
+  features:
+    description: JSON array of additional Cargo features.
+    default: "[]"
+  environment-type:
+    description: Consumer environment type, devenv or flakes.
+    default: devenv
+  flake-shell:
+    description: Explicit flake devShell selector.
+    default: .#default
+  llvm-profile-merge-failure-mode:
+    description: cargo-llvm-cov profile merge policy, any or all.
+    default: any
+  publish-records:
+    description: Whether baseline publication to the orphan crap branch is enabled.
+    default: "true"
 outputs:
   operation:
     description: measure or compare.
@@ -43,6 +88,20 @@ outputs:
     description: Exact trusted baseline artifact ID; empty on a miss.
   run-id:
     description: Trusted artifact producer run.
+  reused:
+    description: Whether fast-reuse completed analysis before environment setup.
+  complete:
+    description: True only when fast-reuse produced validated reports.
+  quality:
+    description: pass or fail verdict when fast-reuse succeeded.
+  severity:
+    description: info, warning or error when fast-reuse succeeded.
+  report-directory:
+    description: Generated report directory when fast-reuse succeeded.
+  result:
+    description: JSON verdict when fast-reuse succeeded.
+  needs-record:
+    description: Whether the orphan crap branch still needs a recording job after fast-reuse.
   records-branch:
     description: Managed orphan branch updated with baseline and badge JSON.
   records-commit:

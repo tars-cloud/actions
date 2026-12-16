@@ -305,27 +305,25 @@ jobs:
 
       - id: update
         name: Update the Environment Lockfile
-        uses: $/composite/run-devenv
+        working-directory: ${{ inputs.working-directory }}
         env:
           ENVIRONMENT_TYPE: ${{ inputs.type }}
-        with:
-          debug: ${{ inputs.debug }}
-          github-token: ${{ steps.checkout.outputs.dependency-token }}
-          secretspec-profile: ${{ inputs.secretspec-profile }}
-          type: ${{ inputs.type }}
-          system: ${{ inputs.system || (inputs.runner-architecture == 'ARM64' && 'aarch64-linux') || '' }}
-          working-directory: ${{ inputs.working-directory }}
-          flake-shell: ${{ inputs.flake-shell }}
-          run: |
-            if [[ $ENVIRONMENT_TYPE == devenv ]]; then
-              logging=()
-              if [[ ${TARS_DEBUG:-false} == true ]]; then logging=(--verbose); fi
-              devenv --no-tui "${logging[@]}" update
-            else
-              logging=()
-              if [[ ${TARS_DEBUG:-false} == true ]]; then logging=(--verbose); fi
-              nix flake update "${logging[@]}"
-            fi
+          DEPENDENCY_GITHUB_TOKEN: ${{ steps.checkout.outputs.dependency-token }}
+          TARS_DEBUG: ${{ inputs.debug || runner.debug == '1' }}
+        run: |
+          if [[ -n ${DEPENDENCY_GITHUB_TOKEN:-} ]]; then
+            export NIX_CONFIG="${NIX_CONFIG:-}
+          extra-access-tokens = github.com=$DEPENDENCY_GITHUB_TOKEN"
+          fi
+          if [[ $ENVIRONMENT_TYPE == devenv ]]; then
+            logging=()
+            if [[ ${TARS_DEBUG:-false} == true ]]; then logging=(--verbose); fi
+            devenv --no-tui "${logging[@]}" update
+          else
+            logging=()
+            if [[ ${TARS_DEBUG:-false} == true ]]; then logging=(--verbose); fi
+            nix flake update "${logging[@]}"
+          fi
 
       - id: snapshot
         name: Record the Updated Lockfile

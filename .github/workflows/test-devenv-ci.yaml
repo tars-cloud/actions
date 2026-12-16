@@ -39,7 +39,7 @@ jobs:
           - flakes
     uses: ./.github/workflows/devenv-ci.yaml
     with:
-      debug: true
+      debug: ${{ inputs.debug || false }}
       runner-architecture: ${{ matrix.architecture }}
       job-name: Devenv CI - ${{ matrix.type }} - ${{ matrix.architecture }}
       type: ${{ matrix.type }}
@@ -51,35 +51,5 @@ jobs:
       test-command: ${{ matrix.type == 'flakes' && 'devenv-flake-test' || '' }}
       secretspec-profile: ci
       dependency-repositories: '["actions"]'
-    secrets: inherit
-
-  # -------------------------------------------------
-  # Self-Hosted Devenv CI
-  # -------------------------------------------------
-  self-hosted:
-    name: Devenv CI - Self-Hosted - ${{ matrix.type }}
-    if: >-
-      vars.TARS_CLOUD_RUNNER_TYPE == 'self-hosted' && github.actor != 'dependabot[bot]' && (github.event_name !=
-      'pull_request' || (github.event.pull_request.user.login != 'dependabot[bot]' &&
-      github.event.pull_request.head.repo.full_name == github.repository))
-    strategy:
-      fail-fast: false
-      matrix:
-        type:
-          - devenv
-          - flakes
-    uses: ./.github/workflows/devenv-ci.yaml
-    with:
-      debug: ${{ inputs.debug || false }}
-      job-name: Devenv CI - Self-Hosted - ${{ matrix.type }}
-      type: ${{ matrix.type }}
-      working-directory: ${{ matrix.type == 'devenv' && 'tests/fixtures/consumer-ci' || 'tests/fixtures/flakes' }}
-      flake-shell: .#named
-      lint-command:
-        ${{ matrix.type == 'flakes' && 'test "$SECRETSPEC_PROFILE" = ci && test -n "$GITHUB_TOKEN"' || 'prek run
-        --all-files --config prek.yaml' }}
-      test-command: ${{ matrix.type == 'flakes' && 'devenv-flake-test' || '' }}
-      secretspec-profile: ci
-      cache-tools: none
-      dependency-repositories: '["actions"]'
+      change-detection: false
     secrets: inherit
