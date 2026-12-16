@@ -2173,12 +2173,36 @@ printf 'report-directory=%s\n' "$report" >> "$GITHUB_OUTPUT"
             .canonicalize()
             .unwrap();
         let build = std::process::Command::new("cargo")
-            .args(["build", "--locked", "--quiet", "--package", "actions-crap"])
+            .args([
+                "build",
+                "--locked",
+                "--package",
+                "actions-crap",
+                "--message-format=json",
+            ])
             .current_dir(&root)
-            .status()
+            .output()
             .unwrap();
-        assert!(build.success());
-        let helper = root.join("target/debug/actions-crap");
+        assert!(
+            build.status.success(),
+            "build actions-crap failed: {}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let helper = String::from_utf8(build.stdout)
+            .unwrap()
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter(|msg| {
+                msg["reason"] == "compiler-artifact" && msg["target"]["name"] == "actions-crap"
+            })
+            .filter_map(|msg| msg["executable"].as_str().map(std::path::PathBuf::from))
+            .next_back()
+            .expect("actions-crap executable path from cargo build");
+        assert!(
+            helper.is_file(),
+            "missing built helper at {}",
+            helper.display()
+        );
         let shell_revision = std::process::Command::new(crate::runner::executable("bash").unwrap())
             .args([
                 "-euo",
@@ -2187,7 +2211,8 @@ printf 'report-directory=%s\n' "$report" >> "$GITHUB_OUTPUT"
                 r#"
 for file in "$TOOL_ROOT/crates/actions-crap/src/main.rs" "$TOOL_ROOT/Cargo.lock" "$ACTION_ROOT/scripts/analyze.sh" "$ACTION_ROOT/scripts/compiler-host.sh" "$ACTION_ROOT/scripts/install-cargo-crap.sh" "$ACTION_ROOT/scripts/dispatch.sh" "$ACTION_ROOT/scripts/environment.sh" "$ACTION_ROOT/scripts/platform.sh" "$ACTION_ROOT/scripts/schemas/report-v1.json" "$ACTION_ROOT/scripts/schemas/delta-v2.json" "$ACTION_ROOT/scripts/schemas/duplicates-v1.json"; do
   if [[ $file == "$TOOL_ROOT/Cargo.lock" ]]; then
-    printf '%s' "$("$CRAP_HELPER" normalize-lock "$file")"
+    fingerprint=$("$CRAP_HELPER" normalize-lock "$file")
+    printf '%s' "$fingerprint"
   else
     fingerprint=$(sha256sum "$file")
     printf '%s' "${fingerprint%% *}"
