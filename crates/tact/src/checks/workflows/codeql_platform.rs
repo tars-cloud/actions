@@ -173,7 +173,9 @@ fn capture_host_tools(
 ) -> Result<()> {
     let step = super::step(workflow, "analyze", "capture_host_tools")?;
     ensure!(
-        step["if"] == "(matrix.type || inputs.type) != 'runner'",
+        step["if"].as_str().is_some_and(
+            |value| value.contains("steps.configuration.outputs.effective-type != 'runner'")
+        ),
         "runner compatibility mode must skip the Nix platform bridge"
     );
     for tool in ["mkdir", "ln", "chmod"] {

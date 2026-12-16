@@ -26,7 +26,7 @@
 An opinionated set of composite actions bundled for re-use.
 
 Each action includes a complete, copyable `example.yaml` workflow and a README describing its inputs and outputs.
-See the [migration guide](docs/migration.md) for upgrading from `v3` to `v4`.
+See the [migration guide](docs/migration.md) for upgrading from `v4` to `v5`.
 
 ## Composite Actions
 

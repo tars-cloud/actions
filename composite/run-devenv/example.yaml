@@ -34,7 +34,7 @@ jobs:
 
       - id: "cache"
         name: "Restore Language and Tool Caches"
-        uses: "tars-cloud/actions/composite/setup-cache@v4"
+        uses: "tars-cloud/actions/composite/setup-cache@v5"
         with:
           type: "flakes"
           flake-shell: ".#default"
@@ -44,7 +44,7 @@ jobs:
 
       - id: "environment"
         name: "Prepare the Environment"
-        uses: "tars-cloud/actions/composite/setup-devenv@v4"
+        uses: "tars-cloud/actions/composite/setup-devenv@v5"
         with:
           type: "flakes"
           flake-shell: ".#default"
@@ -54,7 +54,7 @@ jobs:
 
       - id: "test"
         name: "Run Project Commands"
-        uses: "tars-cloud/actions/composite/run-devenv@v4"
+        uses: "tars-cloud/actions/composite/run-devenv@v5"
         with:
           type: "flakes"
           flake-shell: ".#default"

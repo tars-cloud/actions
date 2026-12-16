@@ -28,7 +28,7 @@ jobs:
 
       - id: candidate
         name: Resolve the Release Candidate
-        uses: tars-cloud/actions/composite/release-rust@v4
+        uses: tars-cloud/actions/composite/release-rust@v5
         with:
           command: candidate
           commit-sha: ${{ github.sha }}

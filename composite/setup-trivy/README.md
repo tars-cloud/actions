@@ -10,7 +10,7 @@ needed.
 ---
 - id: trivy
   name: Validate Trivy
-  uses: tars-cloud/actions/composite/setup-trivy@v4
+  uses: tars-cloud/actions/composite/setup-trivy@v5
   with:
     type: devenv
     working-directory: .

@@ -52,6 +52,7 @@ jobs:
       gate-config-file: tests/fixtures/flakes/trivy-gate.yaml
       scan-path: tests/fixtures/flakes
       sarif-category: trivy-direct-${{ matrix.architecture }}
+      change-detection: false
 
   # -------------------------------------------------
   # Trivy - Flake
@@ -74,6 +75,7 @@ jobs:
       working-directory: tests/fixtures/flakes
       flake-shell: .#named
       sarif-category: trivy-flakes-${{ matrix.architecture }}
+      change-detection: false
 
   # -------------------------------------------------
   # CodeQL Analysis
@@ -94,8 +96,9 @@ jobs:
       job-name: CodeQL - Devenv - ${{ matrix.architecture }}
       timeout-minutes: 180
       type: devenv
-      languages: '["actions", "rust"]'
-      upload-sarif: ${{ matrix.architecture == 'AMD64' }}
+      languages: '["rust"]'
+      upload-sarif: false
+      change-detection: false
       setup-command: |
         for tool in cargo rustc; do
           case "$(command -v "$tool")" in
@@ -126,6 +129,7 @@ jobs:
       flake-shell: .#codeql
       languages: '["rust"]'
       upload-sarif: false
+      change-detection: false
       setup-command: |
         test "$FIXTURE_SHELL" = codeql
         for tool in cargo rustc; do
@@ -147,3 +151,4 @@ jobs:
       job-name: CodeQL - Runner Compatibility
       languages: '["actions"]'
       upload-sarif: false
+      change-detection: false

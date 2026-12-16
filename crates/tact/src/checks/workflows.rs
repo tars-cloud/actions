@@ -176,8 +176,8 @@ fn consumer_example_contract(root: &Path, name: &str) -> Result<()> {
             .split_once('@')
             .context("example revision")?;
         ensure!(
-            revision == "v4" || super::metadata::is_full_commit_sha(revision),
-            "example needs the v4 release alias or full SHA"
+            revision == "v5" || super::metadata::is_full_commit_sha(revision),
+            "example needs the v5 release alias or full SHA"
         );
         let target = load(root, path)?;
         inputs(call, &target["on"]["workflow_call"])?;
@@ -203,7 +203,7 @@ fn trivy_contract(root: &Path) -> Result<()> {
         scan_timeout["type"] == "string" && scan_timeout["default"] == "30m",
         "Trivy scan-timeout must remain an optional string input with a 30m default"
     );
-    for id in ["configuration", "scan", "evaluate_gate"] {
+    for id in ["configuration", "scan"] {
         ensure!(
             step(&trivy, "scan", id)?["env"]["SCAN_TIMEOUT"] == "${{ inputs.scan-timeout }}",
             "Trivy {id} step must receive scan-timeout through SCAN_TIMEOUT"
@@ -212,7 +212,6 @@ fn trivy_contract(root: &Path) -> Result<()> {
     for (id, action) in [
         ("cache", "setup-cache"),
         ("devenv", "setup-devenv"),
-        ("trivy", "setup-trivy"),
         ("scan", "run-devenv"),
         ("report", "report-status"),
     ] {
@@ -258,7 +257,10 @@ fn trivy_contract(root: &Path) -> Result<()> {
     let upload = step(&trivy, "scan", "upload")?;
     ensure!(
         upload["if"]
-            == "always() && inputs.upload-sarif && steps.sarif.outputs.available == 'true'",
+            .as_str()
+            .is_some_and(|value| value.contains("always()")
+                && value.contains("inputs.upload-sarif")
+                && value.contains("steps.sarif.outputs.available == 'true'")),
         "upload existing reports after failed scans"
     );
     ensure!(
@@ -286,10 +288,10 @@ fn trivy_contract(root: &Path) -> Result<()> {
         "separate gating must remain opt-in"
     );
     ensure!(
-        step(&trivy, "scan", "evaluate_gate")?["if"]
+        step(&trivy, "scan", "enforce_gate")?["if"]
             .as_str()
             .is_some_and(|value| value.contains("steps.scan.outcome == 'success'")),
-        "gate analysis requires a completed reporting scan"
+        "gate enforcement requires a completed scan"
     );
     let steps = trivy["jobs"]["scan"]["steps"]
         .as_array()
@@ -350,9 +352,9 @@ fn codeql_contract(root: &Path) -> Result<()> {
             "matrix environment selection"
         );
         ensure!(
-            s["if"]
-                .as_str()
-                .is_some_and(|v| v.contains("(matrix.type || inputs.type) != 'runner'")),
+            s["if"].as_str().is_some_and(
+                |v| v.contains("steps.configuration.outputs.effective-type != 'runner'")
+            ),
             "runner mode must skip Nix setup"
         );
         for input in ["working-directory", "flake-shell"] {
@@ -458,8 +460,8 @@ pub(super) fn run(root: &Path) -> Result<()> {
 fn codeql_scripts(root: &Path) -> Result<()> {
     let codeql = load(root, ".github/workflows/codeql.yaml")?;
     let base = json!({
-        "env":{"RUNNER_OS":"Linux","LANGUAGE":"actions","BUILD_MODE":"","BUILD_COMMAND":"","CONFIG_FILE":"auto","ENVIRONMENT_TYPE":"runner"},
-        "expect":{"exit":0,"calls":[],"github-output":{"mode":"none","config":""}}
+        "env":{"RUNNER_OS":"Linux","LANGUAGE":"actions","BUILD_MODE":"","SETUP_COMMAND":"","BUILD_COMMAND":"","CONFIG_FILE":"auto","ENVIRONMENT_TYPE":"runner","PROJECT_DIRECTORY":"."},
+        "expect":{"exit":0,"calls":[],"github-output":{"mode":"none","config":"","effective-type":"runner","cache-tools":"none"}}
     });
     for (language, mode) in [
         ("actions", "none"),
@@ -479,6 +481,32 @@ fn codeql_scripts(root: &Path) -> Result<()> {
             case["env"]["RUNNER_OS"] = json!("macOS");
         }
         case["expect"]["github-output"]["mode"] = json!(mode);
+        execute(root, &codeql, "analyze", "configuration", case)?;
+    }
+    for (language, expected_type, expected_cache, files) in [
+        ("actions", "runner", "none", json!({})),
+        ("rust", "devenv", "cargo", json!({})),
+        ("python", "devenv", "python", json!({})),
+        ("javascript-typescript", "devenv", "none", json!({})),
+        (
+            "javascript-typescript",
+            "devenv",
+            "bun",
+            json!({"bun.lock":""}),
+        ),
+        ("go", "devenv", "none", json!({})),
+    ] {
+        let mut case = base.clone();
+        case["env"]["LANGUAGE"] = json!(language);
+        case["env"]["ENVIRONMENT_TYPE"] = json!("devenv");
+        case["files"] = files;
+        case["expect"]["github-output"]["mode"] = json!(if language == "go" {
+            "autobuild"
+        } else {
+            "none"
+        });
+        case["expect"]["github-output"]["effective-type"] = json!(expected_type);
+        case["expect"]["github-output"]["cache-tools"] = json!(expected_cache);
         execute(root, &codeql, "analyze", "configuration", case)?;
     }
     for (key, value) in [
@@ -661,11 +689,47 @@ fn trivy_scripts(root: &Path) -> Result<()> {
                 .context("Trivy arguments")?
                 .insert(3, json!("--debug"));
         }
+        let mut calls = vec![
+            json!({"args":["--version"],"exit":0}),
+            json!({"args":args,"exit":exit}),
+        ];
+        let mut expected_calls = vec![
+            json!({"command":"trivy","args":["--version"]}),
+            json!({"command":"trivy","args":args}),
+        ];
+        if !separate.is_empty() && exit == 0 {
+            let mut gate_args = json!([
+                "filesystem",
+                "--config",
+                separate,
+                "--cache-dir",
+                "cache with spaces",
+                "--timeout",
+                "30m",
+                "--skip-version-check",
+                "--format",
+                "json",
+                "--output",
+                "report/gate.json",
+                "--exit-code",
+                "10",
+                "--",
+                "target with spaces"
+            ]);
+            if debug {
+                gate_args
+                    .as_array_mut()
+                    .context("Trivy gate arguments")?
+                    .insert(0, json!("--debug"));
+            }
+            calls.push(json!({"args":gate_args,"exit":0}));
+            expected_calls.push(json!({"command":"trivy","args":gate_args}));
+        }
         let case = json!({
-            "env":{"TARS_DEBUG":debug.to_string(),"SCAN_CONFIG":config,"FAIL_ON_FINDINGS":gate,"GATE_CONFIG":separate,"TRIVY_CACHE_DIR":"cache with spaces","SARIF_FILE":"report/results.sarif","SCAN_TARGET":"target with spaces"},
+            "env":{"TARS_DEBUG":debug.to_string(),"SCAN_CONFIG":config,"FAIL_ON_FINDINGS":gate,"GATE_CONFIG":separate,"GATE_REPORT":"report/gate.json","TRIVY_CACHE_DIR":"cache with spaces","SARIF_FILE":"report/results.sarif","SCAN_TARGET":"target with spaces","DEVENV_RESULT_FILE":"result.json"},
             "files":{"report/database-args":""},
-            "commands":{"trivy":[{"args":args,"exit":exit}]},
-            "expect":{"exit":exit,"calls":[{"command":"trivy","args":args}],"files":{"injected":null}}
+            "commands":{"trivy":calls},
+            "expect":{"exit":exit,"calls":expected_calls,"files":{"injected":null}}
         });
         execute(root, &trivy, "scan", "scan", case.clone())?;
         let mut clean = case.clone();
@@ -679,8 +743,14 @@ fn trivy_scripts(root: &Path) -> Result<()> {
             custom_args[6] = json!("45m");
             let mut custom = case;
             custom["env"]["SCAN_TIMEOUT"] = json!("45m");
-            custom["commands"]["trivy"] = json!([{"args":custom_args,"exit":0}]);
-            custom["expect"]["calls"] = json!([{"command":"trivy","args":custom_args}]);
+            custom["commands"]["trivy"] = json!([
+                {"args":["--version"],"exit":0},
+                {"args":custom_args,"exit":0}
+            ]);
+            custom["expect"]["calls"] = json!([
+                {"command":"trivy","args":["--version"]},
+                {"command":"trivy","args":custom_args}
+            ]);
             execute(root, &trivy, "scan", "scan", custom)?;
         }
     }
@@ -708,6 +778,24 @@ fn trivy_scripts(root: &Path) -> Result<()> {
 }
 
 fn gate_scripts(root: &Path, trivy: &Value) -> Result<()> {
+    let sarif_base = json!([
+        "filesystem",
+        "--config",
+        "/dev/null",
+        "--cache-dir",
+        "cache",
+        "--timeout",
+        "30m",
+        "--skip-version-check",
+        "--format",
+        "sarif",
+        "--output",
+        "report/results.sarif",
+        "--exit-code",
+        "0",
+        "--",
+        "target"
+    ]);
     let args = json!([
         "filesystem",
         "--config",
@@ -736,15 +824,27 @@ fn gate_scripts(root: &Path, trivy: &Value) -> Result<()> {
         (10, true),
         (2, true),
     ] {
+        let mut sarif_args = sarif_base.clone();
         let mut args = args.clone();
         if debug {
+            sarif_args
+                .as_array_mut()
+                .context("Trivy sarif arguments")?
+                .insert(3, json!("--debug"));
             args.as_array_mut()
                 .context("Trivy gate arguments")?
                 .insert(0, json!("--debug"));
         }
         let findings = status == 10;
         let completed = matches!(status, 0 | 10);
-        let mut expected = json!({"exit":if completed {0} else {status},"calls":[{"command":"trivy","args":args}]});
+        let mut expected = json!({
+            "exit": if completed { 0 } else { status },
+            "calls": [
+                {"command":"trivy","args":["--version"]},
+                {"command":"trivy","args":sarif_args},
+                {"command":"trivy","args":args}
+            ]
+        });
         if completed {
             expected["files"] = json!({"result.json":format!("{{\"findings\":{findings}}}\n")});
         } else {
@@ -754,26 +854,29 @@ fn gate_scripts(root: &Path, trivy: &Value) -> Result<()> {
             root,
             trivy,
             "scan",
-            "evaluate_gate",
+            "scan",
             json!({
-                "env":{"TARS_DEBUG":debug.to_string(),"GATE_CONFIG":"gate with spaces.yaml","GATE_REPORT":"report/gate.json","TRIVY_CACHE_DIR":"cache","SCAN_TARGET":"target","DEVENV_RESULT_FILE":"result.json"},
+                "env":{"TARS_DEBUG":debug.to_string(),"SCAN_CONFIG":"","FAIL_ON_FINDINGS":"true","GATE_CONFIG":"gate with spaces.yaml","GATE_REPORT":"report/gate.json","SARIF_FILE":"report/results.sarif","TRIVY_CACHE_DIR":"cache","SCAN_TARGET":"target","DEVENV_RESULT_FILE":"result.json"},
                 "files":{"report/database-args":""},
-                "commands":{"trivy":[{"args":args,"exit":status}]},"expect":expected
+                "commands":{"trivy":[{"args":["--version"],"exit":0},{"args":sarif_args,"exit":0},{"args":args,"exit":status}]},
+                "expect":expected
             }),
         )?;
     }
+    let mut custom_sarif = sarif_base;
+    custom_sarif[6] = json!("45m");
     let mut custom_args = args;
     custom_args[6] = json!("45m");
     execute(
         root,
         trivy,
         "scan",
-        "evaluate_gate",
+        "scan",
         json!({
-            "env":{"GATE_CONFIG":"gate with spaces.yaml","GATE_REPORT":"report/gate.json","TRIVY_CACHE_DIR":"cache","SCAN_TARGET":"target","SCAN_TIMEOUT":"45m","DEVENV_RESULT_FILE":"result.json"},
+            "env":{"SCAN_CONFIG":"","FAIL_ON_FINDINGS":"true","GATE_CONFIG":"gate with spaces.yaml","GATE_REPORT":"report/gate.json","SARIF_FILE":"report/results.sarif","TRIVY_CACHE_DIR":"cache","SCAN_TARGET":"target","SCAN_TIMEOUT":"45m","DEVENV_RESULT_FILE":"result.json"},
             "files":{"report/database-args":""},
-            "commands":{"trivy":[{"args":custom_args,"exit":0}]},
-            "expect":{"exit":0,"calls":[{"command":"trivy","args":custom_args}],"files":{"result.json":"{\"findings\":false}\n"}}
+            "commands":{"trivy":[{"args":["--version"],"exit":0},{"args":custom_sarif,"exit":0},{"args":custom_args,"exit":0}]},
+            "expect":{"exit":0,"calls":[{"command":"trivy","args":["--version"]},{"command":"trivy","args":custom_sarif},{"command":"trivy","args":custom_args}],"files":{"result.json":"{\"findings\":false}\n"}}
         }),
     )?;
     for (findings, fail, status) in [
@@ -1229,5 +1332,283 @@ mod tests {
         ] {
             assert!(inputs(&call, &definitions).is_err());
         }
+    }
+
+    fn git_fixture(repo: &Path, args: &[&str]) -> String {
+        let output = Command::new(crate::runner::executable("git").unwrap())
+            .args(args)
+            .current_dir(repo)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "git {args:?}: {output:?}");
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    }
+
+    fn run_workflow_script(
+        repo: &Path,
+        workflow: &Value,
+        job: &str,
+        step_id: &str,
+        envs: &[(&str, &str)],
+    ) -> std::collections::BTreeMap<String, String> {
+        let script = step(workflow, job, step_id).unwrap()["run"]
+            .as_str()
+            .unwrap();
+        let output_file = repo.parent().unwrap().join(format!("{job}-{step_id}.out"));
+        let summary_file = repo.parent().unwrap().join(format!("{job}-{step_id}.md"));
+        fs::write(&output_file, "").unwrap();
+        fs::write(&summary_file, "").unwrap();
+        let mut command = Command::new(crate::runner::executable("bash").unwrap());
+        command
+            .args(["--noprofile", "--norc", "-euo", "pipefail", "-c", script])
+            .current_dir(repo)
+            .env("GITHUB_OUTPUT", &output_file)
+            .env("GITHUB_STEP_SUMMARY", &summary_file);
+        for (key, value) in envs {
+            command.env(key, value);
+        }
+        let result = command.output().unwrap();
+        assert!(result.status.success(), "{job}/{step_id}: {result:?}");
+        crate::output::values(&fs::read_to_string(&output_file).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn codeql_and_trivy_change_detection_honor_language_and_path_overrides() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let codeql = load(&root, ".github/workflows/codeql.yaml").unwrap();
+        let trivy = load(&root, ".github/workflows/trivy.yaml").unwrap();
+        let scratch = root.join(".tars/scratch/change-detection");
+        fs::create_dir_all(&scratch).unwrap();
+        let temp = tempfile::tempdir_in(&scratch).unwrap();
+        let repo = temp.path().join("repo");
+        fs::create_dir_all(repo.join("src")).unwrap();
+        fs::write(repo.join("README.md"), "# initial\n").unwrap();
+        fs::write(repo.join("src/lib.rs"), "pub fn a() {}\n").unwrap();
+        git_fixture(&repo, &["init", "-b", "trunk"]);
+        git_fixture(&repo, &["config", "user.name", "Test"]);
+        git_fixture(&repo, &["config", "user.email", "test@example.invalid"]);
+        git_fixture(&repo, &["add", "."]);
+        git_fixture(&repo, &["commit", "-m", "initial"]);
+        let base = git_fixture(&repo, &["rev-parse", "HEAD"]);
+
+        fs::write(repo.join("README.md"), "# updated\n").unwrap();
+        git_fixture(&repo, &["add", "README.md"]);
+        git_fixture(&repo, &["commit", "-m", "docs: update readme"]);
+
+        let out = run_workflow_script(
+            &repo,
+            &codeql,
+            "analyze",
+            "detect_changes",
+            &[
+                ("GITHUB_EVENT_NAME", "push"),
+                ("EVENT_BEFORE", &base),
+                ("CHANGE_DETECTION", "true"),
+                ("LANGUAGE", "rust"),
+                ("ENVIRONMENT_TYPE", "devenv"),
+            ],
+        );
+        assert_eq!(out["should-run"], "false");
+
+        let out = run_workflow_script(
+            &repo,
+            &codeql,
+            "analyze",
+            "detect_changes",
+            &[
+                ("GITHUB_EVENT_NAME", "push"),
+                ("EVENT_BEFORE", &base),
+                ("CHANGE_DETECTION", "true"),
+                ("LANGUAGE", "rust"),
+                ("ENVIRONMENT_TYPE", "devenv"),
+                ("INCLUDE_PATHS", "README.md"),
+            ],
+        );
+        assert_eq!(out["should-run"], "true");
+
+        let out = run_workflow_script(
+            &repo,
+            &trivy,
+            "scan",
+            "detect_changes",
+            &[
+                ("GITHUB_EVENT_NAME", "push"),
+                ("EVENT_BEFORE", &base),
+                ("CHANGE_DETECTION", "true"),
+            ],
+        );
+        assert_eq!(out["should-run"], "false");
+
+        let out = run_workflow_script(
+            &repo,
+            &trivy,
+            "scan",
+            "detect_changes",
+            &[
+                ("GITHUB_EVENT_NAME", "schedule"),
+                ("CHANGE_DETECTION", "true"),
+            ],
+        );
+        assert_eq!(out["should-run"], "true");
+
+        fs::write(repo.join("src/lib.rs"), "pub fn a() -> u8 { 1 }\n").unwrap();
+        git_fixture(&repo, &["add", "src/lib.rs"]);
+        git_fixture(&repo, &["commit", "-m", "feat: update rust"]);
+
+        let out = run_workflow_script(
+            &repo,
+            &codeql,
+            "analyze",
+            "detect_changes",
+            &[
+                ("GITHUB_EVENT_NAME", "push"),
+                ("EVENT_BEFORE", &base),
+                ("CHANGE_DETECTION", "true"),
+                ("LANGUAGE", "rust"),
+                ("ENVIRONMENT_TYPE", "devenv"),
+                ("EXCLUDE_PATHS", "src/**"),
+            ],
+        );
+        assert_eq!(out["should-run"], "false");
+
+        let out = run_workflow_script(
+            &repo,
+            &codeql,
+            "analyze",
+            "detect_changes",
+            &[
+                ("GITHUB_EVENT_NAME", "push"),
+                ("EVENT_BEFORE", &base),
+                ("CHANGE_DETECTION", "true"),
+                ("LANGUAGE", "rust"),
+                ("ENVIRONMENT_TYPE", "devenv"),
+            ],
+        );
+        assert_eq!(out["should-run"], "true");
+    }
+
+    #[test]
+    fn repository_classifiers_distinguish_docs_release_and_dependency_bumps() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let ci = load(&root, ".github/workflows/repository-ci.yaml").unwrap();
+        let secops = load(&root, ".github/workflows/repository-secops.yaml").unwrap();
+        let scratch = root.join(".tars/scratch/classify");
+        fs::create_dir_all(&scratch).unwrap();
+        let temp = tempfile::tempdir_in(&scratch).unwrap();
+        let repo = temp.path().join("repo");
+        fs::create_dir_all(&repo).unwrap();
+        fs::write(
+            repo.join("Cargo.toml"),
+            "[workspace.package]\nversion = \"4.2.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.join("Cargo.lock"),
+            "[[package]]\nname = \"tact\"\nversion = \"4.2.0\"\ndependencies = [\n \"serde\",\n]\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.229\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n",
+        )
+        .unwrap();
+        fs::write(repo.join("CHANGELOG.md"), "# Changelog\n").unwrap();
+        git_fixture(&repo, &["init", "-b", "trunk"]);
+        git_fixture(&repo, &["config", "user.name", "Test"]);
+        git_fixture(&repo, &["config", "user.email", "test@example.invalid"]);
+        git_fixture(&repo, &["add", "."]);
+        git_fixture(&repo, &["commit", "-m", "initial"]);
+        let base = git_fixture(&repo, &["rev-parse", "HEAD"]);
+
+        fs::write(
+            repo.join("Cargo.toml"),
+            "[workspace.package]\nversion = \"5.0.0\"\n",
+        )
+        .unwrap();
+        fs::write(
+            repo.join("Cargo.lock"),
+            "[[package]]\nname = \"tact\"\nversion = \"5.0.0\"\ndependencies = [\n \"serde\",\n]\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.229\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n",
+        )
+        .unwrap();
+        fs::write(repo.join("CHANGELOG.md"), "# Changelog\n\n## v5.0.0\n").unwrap();
+        git_fixture(&repo, &["add", "."]);
+        git_fixture(&repo, &["commit", "-m", "chore(release): v5.0.0"]);
+
+        let out = run_workflow_script(
+            &repo,
+            &ci,
+            "classify",
+            "classify",
+            &[("GITHUB_EVENT_NAME", "push"), ("EVENT_BEFORE", &base)],
+        );
+        assert_eq!(out["mode"], "release");
+        assert_eq!(out["run-cargo-crap"], "false");
+
+        let out = run_workflow_script(
+            &repo,
+            &secops,
+            "classify",
+            "classify",
+            &[("GITHUB_EVENT_NAME", "push"), ("EVENT_BEFORE", &base)],
+        );
+        assert_eq!(out["trivy"], "false");
+        assert_eq!(out["codeql"], "false");
+
+        let release_sha = git_fixture(&repo, &["rev-parse", "HEAD"]);
+        fs::write(
+            repo.join("Cargo.lock"),
+            "[[package]]\nname = \"tact\"\nversion = \"5.0.0\"\ndependencies = [\n \"serde\",\n]\n\n[[package]]\nname = \"serde\"\nversion = \"1.0.230\"\nsource = \"registry+https://github.com/rust-lang/crates.io-index\"\n",
+        )
+        .unwrap();
+        git_fixture(&repo, &["add", "Cargo.lock"]);
+        git_fixture(&repo, &["commit", "-m", "build(deps): bump serde"]);
+
+        let out = run_workflow_script(
+            &repo,
+            &ci,
+            "classify",
+            "classify",
+            &[
+                ("GITHUB_EVENT_NAME", "push"),
+                ("EVENT_BEFORE", &release_sha),
+            ],
+        );
+        assert_eq!(out["mode"], "full");
+
+        let out = run_workflow_script(
+            &repo,
+            &secops,
+            "classify",
+            "classify",
+            &[
+                ("GITHUB_EVENT_NAME", "push"),
+                ("EVENT_BEFORE", &release_sha),
+            ],
+        );
+        assert_eq!(out["trivy"], "true");
+        assert_eq!(out["codeql"], "true");
+
+        let daily = run_workflow_script(
+            &repo,
+            &secops,
+            "classify",
+            "classify",
+            &[
+                ("GITHUB_EVENT_NAME", "schedule"),
+                ("EVENT_SCHEDULE", "30 1 * * *"),
+            ],
+        );
+        assert_eq!(daily["trivy"], "true");
+        assert_eq!(daily["codeql"], "false");
+
+        let weekly = run_workflow_script(
+            &repo,
+            &secops,
+            "classify",
+            "classify",
+            &[
+                ("GITHUB_EVENT_NAME", "schedule"),
+                ("EVENT_SCHEDULE", "30 2 * * 0"),
+            ],
+        );
+        assert_eq!(weekly["trivy"], "false");
+        assert_eq!(weekly["codeql"], "true");
     }
 }
