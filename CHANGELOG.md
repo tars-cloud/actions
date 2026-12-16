@@ -2,7 +2,22 @@
 
 # Changelog
 
-## [v4.2.0](https://github.com/tars-cloud/actions/compare/v4.1.0...6c16bd930a413662d8971fb64764040bce2c7267) (2026-12-08)
+### [v4.2.1](https://github.com/tars-cloud/actions/compare/v4.2.0...8691329a2aa5949ca8bbace7751e65db0320516c) (2026-12-16)
+
+#### Dependencies
+
+- **deps:** bump the github-actions-deps group across 1 directory with 4
+  updates (#324)
+  ([8691329](https://github.com/tars-cloud/actions/commit/8691329a2aa5949ca8bbace7751e65db0320516c)),
+  closes [#324](https://github.com/tars-cloud/actions/issues/324)
+- **deps:** bump serde from 1.0.229 to 1.0.230 (#323)
+  ([1c2d9c6](https://github.com/tars-cloud/actions/commit/1c2d9c68693f078a465b7ae7838aa8055f73048f)),
+  closes [#323](https://github.com/tars-cloud/actions/issues/323)
+- **deps:** bump jsonschema from 0.64.1 to 0.65.0 (#322)
+  ([8d7548a](https://github.com/tars-cloud/actions/commit/8d7548ac3b40b111045cb565842bee227b945699)),
+  closes [#322](https://github.com/tars-cloud/actions/issues/322)
+
+## [v4.2.0](https://github.com/tars-cloud/actions/compare/v4.1.0...v4.2.0) (2026-12-08)
 
 ### Features
 
