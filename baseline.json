@@ -422,10 +422,10 @@
       "line": 66
     },
     {
-      "coverage": 74.19354838709677,
-      "crap": 10.392098284716862,
+      "coverage": 77.77777777777779,
+      "crap": 11.09739368998628,
       "crate": "actions-crap",
-      "cyclomatic": 9.0,
+      "cyclomatic": 10.0,
       "file": "crates/actions-crap/src/main.rs",
       "function": "main",
       "line": 1656,
@@ -2849,25 +2849,33 @@
       "line": 187
     },
     {
-      "coverage": 87.5,
-      "crap": 6.0703125,
+      "coverage": 84.84848484848484,
+      "crap": 8.222611792859727,
       "crate": "tact",
-      "cyclomatic": 6.0,
+      "cyclomatic": 8.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "bootstrap_contracts",
-      "line": 229,
+      "line": 239,
       "uncovered": [
         {
-          "end": 239,
-          "start": 239
+          "end": 249,
+          "start": 249
         },
         {
-          "end": 247,
-          "start": 247
+          "end": 257,
+          "start": 257
         },
         {
-          "end": 252,
-          "start": 252
+          "end": 262,
+          "start": 262
+        },
+        {
+          "end": 268,
+          "start": 268
+        },
+        {
+          "end": 273,
+          "start": 273
         }
       ]
     },
@@ -2878,13 +2886,13 @@
       "cyclomatic": 7.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "commit_fixture_files",
-      "line": 1395
+      "line": 1416
     },
     {
-      "coverage": 87.8048780487805,
-      "crap": 15.408075913001841,
+      "coverage": 88.50574712643679,
+      "crap": 16.388760567529683,
       "crate": "tact",
-      "cyclomatic": 15.0,
+      "cyclomatic": 16.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "contracts",
       "line": 18,
@@ -2954,20 +2962,20 @@
           "start": 171
         },
         {
-          "end": 181,
-          "start": 181
+          "end": 191,
+          "start": 191
         },
         {
-          "end": 190,
-          "start": 190
+          "end": 200,
+          "start": 200
         },
         {
-          "end": 194,
-          "start": 194
+          "end": 204,
+          "start": 204
         },
         {
-          "end": 199,
-          "start": 199
+          "end": 209,
+          "start": 209
         }
       ]
     },
@@ -2978,15 +2986,15 @@
       "cyclomatic": 8.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "copy",
-      "line": 1557,
+      "line": 1578,
       "uncovered": [
         {
-          "end": 1570,
-          "start": 1570
+          "end": 1591,
+          "start": 1591
         },
         {
-          "end": 1575,
-          "start": 1575
+          "end": 1596,
+          "start": 1596
         }
       ]
     },
@@ -2997,15 +3005,15 @@
       "cyclomatic": 3.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "git",
-      "line": 1537,
+      "line": 1558,
       "uncovered": [
         {
-          "end": 1541,
-          "start": 1541
+          "end": 1562,
+          "start": 1562
         },
         {
-          "end": 1552,
-          "start": 1552
+          "end": 1573,
+          "start": 1573
         }
       ]
     },
@@ -3016,47 +3024,47 @@
       "cyclomatic": 22.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "github",
-      "line": 482,
+      "line": 503,
       "uncovered": [
         {
-          "end": 507,
-          "start": 507
+          "end": 528,
+          "start": 528
         },
         {
-          "end": 522,
-          "start": 522
-        },
-        {
-          "end": 555,
-          "start": 555
-        },
-        {
-          "end": 564,
-          "start": 564
+          "end": 543,
+          "start": 543
         },
         {
           "end": 576,
           "start": 576
         },
         {
-          "end": 593,
-          "start": 593
+          "end": 585,
+          "start": 585
         },
         {
-          "end": 609,
-          "start": 609
+          "end": 597,
+          "start": 597
         },
         {
-          "end": 662,
-          "start": 662
+          "end": 614,
+          "start": 614
         },
         {
-          "end": 669,
-          "start": 669
+          "end": 630,
+          "start": 630
         },
         {
-          "end": 684,
-          "start": 684
+          "end": 683,
+          "start": 683
+        },
+        {
+          "end": 690,
+          "start": 690
+        },
+        {
+          "end": 705,
+          "start": 705
         }
       ]
     },
@@ -3067,7 +3075,7 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "invoke",
-      "line": 282
+      "line": 303
     },
     {
       "coverage": 100.0,
@@ -3076,7 +3084,7 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "invoke_custom",
-      "line": 1277
+      "line": 1298
     },
     {
       "coverage": 90.80459770114942,
@@ -3085,27 +3093,27 @@
       "cyclomatic": 14.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "invoke_custom_with_event",
-      "line": 1294,
+      "line": 1315,
       "uncovered": [
         {
-          "end": 1319,
-          "start": 1318
-        },
-        {
-          "end": 1323,
-          "start": 1323
-        },
-        {
-          "end": 1341,
+          "end": 1340,
           "start": 1339
         },
         {
-          "end": 1350,
-          "start": 1350
+          "end": 1344,
+          "start": 1344
         },
         {
-          "end": 1383,
-          "start": 1383
+          "end": 1362,
+          "start": 1360
+        },
+        {
+          "end": 1371,
+          "start": 1371
+        },
+        {
+          "end": 1404,
+          "start": 1404
         }
       ]
     },
@@ -3116,47 +3124,47 @@
       "cyclomatic": 14.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "invoke_for_branch",
-      "line": 301,
+      "line": 322,
       "uncovered": [
         {
-          "end": 339,
-          "start": 338
+          "end": 360,
+          "start": 359
         },
         {
-          "end": 343,
-          "start": 343
+          "end": 364,
+          "start": 364
         },
         {
-          "end": 366,
-          "start": 365
+          "end": 387,
+          "start": 386
         },
         {
-          "end": 377,
-          "start": 375
+          "end": 398,
+          "start": 396
         },
         {
-          "end": 397,
-          "start": 397
+          "end": 418,
+          "start": 418
         },
         {
-          "end": 408,
-          "start": 408
+          "end": 429,
+          "start": 429
         },
         {
-          "end": 422,
-          "start": 422
+          "end": 443,
+          "start": 443
         },
         {
-          "end": 432,
-          "start": 432
+          "end": 453,
+          "start": 453
         },
         {
-          "end": 458,
-          "start": 458
+          "end": 479,
+          "start": 479
         },
         {
-          "end": 461,
-          "start": 461
+          "end": 482,
+          "start": 482
         }
       ]
     },
@@ -3167,11 +3175,11 @@
       "cyclomatic": 8.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "materialize_workspace",
-      "line": 1580,
+      "line": 1601,
       "uncovered": [
         {
-          "end": 1596,
-          "start": 1596
+          "end": 1617,
+          "start": 1617
         }
       ]
     },
@@ -3182,15 +3190,15 @@
       "cyclomatic": 6.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "merge_groups",
-      "line": 731,
+      "line": 752,
       "uncovered": [
         {
-          "end": 756,
-          "start": 756
+          "end": 777,
+          "start": 777
         },
         {
-          "end": 769,
-          "start": 769
+          "end": 790,
+          "start": 790
         }
       ]
     },
@@ -3201,7 +3209,7 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "missing",
-      "line": 473
+      "line": 494
     },
     {
       "coverage": 94.4055944055944,
@@ -3210,39 +3218,39 @@
       "cyclomatic": 26.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "native",
-      "line": 1699,
+      "line": 1720,
       "uncovered": [
         {
-          "end": 1717,
-          "start": 1717
+          "end": 1738,
+          "start": 1738
         },
         {
-          "end": 1761,
-          "start": 1761
+          "end": 1782,
+          "start": 1782
         },
         {
-          "end": 1767,
-          "start": 1767
+          "end": 1788,
+          "start": 1788
         },
         {
-          "end": 1800,
-          "start": 1800
+          "end": 1821,
+          "start": 1821
         },
         {
-          "end": 1825,
-          "start": 1825
-        },
-        {
-          "end": 1831,
-          "start": 1831
-        },
-        {
-          "end": 1847,
-          "start": 1847
+          "end": 1846,
+          "start": 1846
         },
         {
           "end": 1852,
           "start": 1852
+        },
+        {
+          "end": 1868,
+          "start": 1868
+        },
+        {
+          "end": 1873,
+          "start": 1873
         }
       ]
     },
@@ -3253,11 +3261,11 @@
       "cyclomatic": 17.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "native_project",
-      "line": 1601,
+      "line": 1622,
       "uncovered": [
         {
-          "end": 1623,
-          "start": 1623
+          "end": 1644,
+          "start": 1644
         }
       ]
     },
@@ -3268,7 +3276,7 @@
       "cyclomatic": 8.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "prepare_ancestor_fixture",
-      "line": 1406
+      "line": 1427
     },
     {
       "coverage": 100.0,
@@ -3277,7 +3285,7 @@
       "cyclomatic": 8.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "prepare_public_fixture",
-      "line": 1634
+      "line": 1655
     },
     {
       "coverage": 100.0,
@@ -3286,7 +3294,7 @@
       "cyclomatic": 5.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "prepare_regression_fixture",
-      "line": 1648
+      "line": 1669
     },
     {
       "coverage": 100.0,
@@ -3295,7 +3303,7 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "publication_lock",
-      "line": 257
+      "line": 278
     },
     {
       "coverage": 97.14285714285714,
@@ -3304,11 +3312,11 @@
       "cyclomatic": 5.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "pull_request_parents",
-      "line": 693,
+      "line": 714,
       "uncovered": [
         {
-          "end": 724,
-          "start": 724
+          "end": 745,
+          "start": 745
         }
       ]
     },
@@ -3319,15 +3327,15 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "recording_contract",
-      "line": 204,
+      "line": 214,
       "uncovered": [
         {
-          "end": 211,
-          "start": 211
+          "end": 221,
+          "start": 221
         },
         {
-          "end": 224,
-          "start": 224
+          "end": 234,
+          "start": 234
         }
       ]
     },
@@ -3338,43 +3346,43 @@
       "cyclomatic": 20.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "recording_lifecycle",
-      "line": 786,
+      "line": 807,
       "uncovered": [
         {
-          "end": 795,
-          "start": 795
+          "end": 816,
+          "start": 816
         },
         {
-          "end": 808,
-          "start": 807
+          "end": 829,
+          "start": 828
         },
         {
-          "end": 840,
-          "start": 840
+          "end": 861,
+          "start": 861
         },
         {
-          "end": 884,
-          "start": 884
+          "end": 905,
+          "start": 905
         },
         {
-          "end": 911,
-          "start": 911
+          "end": 932,
+          "start": 932
         },
         {
-          "end": 956,
-          "start": 956
+          "end": 977,
+          "start": 977
         },
         {
-          "end": 970,
-          "start": 970
+          "end": 991,
+          "start": 991
         },
         {
-          "end": 1007,
-          "start": 1007
+          "end": 1028,
+          "start": 1028
         },
         {
-          "end": 1047,
-          "start": 1047
+          "end": 1068,
+          "start": 1068
         }
       ]
     },
@@ -3385,7 +3393,7 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "response",
-      "line": 273
+      "line": 294
     },
     {
       "coverage": 94.36619718309859,
@@ -3394,23 +3402,23 @@
       "cyclomatic": 8.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "verify_ancestor_baseline_lookup",
-      "line": 1458,
+      "line": 1479,
       "uncovered": [
         {
-          "end": 1467,
-          "start": 1467
+          "end": 1488,
+          "start": 1488
         },
         {
-          "end": 1491,
-          "start": 1491
+          "end": 1512,
+          "start": 1512
         },
         {
-          "end": 1520,
-          "start": 1520
+          "end": 1541,
+          "start": 1541
         },
         {
-          "end": 1532,
-          "start": 1532
+          "end": 1553,
+          "start": 1553
         }
       ]
     },
@@ -3421,23 +3429,23 @@
       "cyclomatic": 10.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "verify_bootstrap_and_debt",
-      "line": 1662,
+      "line": 1683,
       "uncovered": [
-        {
-          "end": 1673,
-          "start": 1673
-        },
-        {
-          "end": 1681,
-          "start": 1681
-        },
-        {
-          "end": 1690,
-          "start": 1690
-        },
         {
           "end": 1694,
           "start": 1694
+        },
+        {
+          "end": 1702,
+          "start": 1702
+        },
+        {
+          "end": 1711,
+          "start": 1711
+        },
+        {
+          "end": 1715,
+          "start": 1715
         }
       ]
     },
@@ -3448,23 +3456,23 @@
       "cyclomatic": 12.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "verify_llvm_profile_collection",
-      "line": 1863,
+      "line": 1884,
       "uncovered": [
         {
-          "end": 1885,
-          "start": 1885
+          "end": 1906,
+          "start": 1906
         },
         {
-          "end": 1890,
-          "start": 1890
+          "end": 1911,
+          "start": 1911
         },
         {
-          "end": 1899,
-          "start": 1899
+          "end": 1920,
+          "start": 1920
         },
         {
-          "end": 1914,
-          "start": 1914
+          "end": 1935,
+          "start": 1935
         }
       ]
     },
@@ -3475,35 +3483,35 @@
       "cyclomatic": 14.0,
       "file": "crates/tact/src/checks/cargo_crap.rs",
       "function": "verify_sha256_github",
-      "line": 1055,
+      "line": 1076,
       "uncovered": [
         {
-          "end": 1075,
-          "start": 1075
+          "end": 1096,
+          "start": 1096
         },
         {
-          "end": 1095,
-          "start": 1095
+          "end": 1116,
+          "start": 1116
         },
         {
-          "end": 1128,
-          "start": 1128
+          "end": 1149,
+          "start": 1149
         },
         {
-          "end": 1159,
-          "start": 1159
+          "end": 1180,
+          "start": 1180
         },
         {
-          "end": 1189,
-          "start": 1188
+          "end": 1210,
+          "start": 1209
         },
         {
-          "end": 1230,
-          "start": 1230
+          "end": 1251,
+          "start": 1251
         },
         {
-          "end": 1272,
-          "start": 1272
+          "end": 1293,
+          "start": 1293
         }
       ]
     },
@@ -3527,8 +3535,8 @@
       ]
     },
     {
-      "coverage": 91.66666666666666,
-      "crap": 10.05787037037037,
+      "coverage": 91.83673469387756,
+      "crap": 10.05439910241481,
       "crate": "tact",
       "cyclomatic": 10.0,
       "file": "crates/tact/src/checks/consumer_ci.rs",
@@ -3544,12 +3552,12 @@
           "start": 95
         },
         {
-          "end": 100,
-          "start": 100
+          "end": 101,
+          "start": 101
         },
         {
-          "end": 107,
-          "start": 107
+          "end": 108,
+          "start": 108
         }
       ]
     },
@@ -3930,10 +3938,10 @@
       ]
     },
     {
-      "coverage": 80.61224489795919,
-      "crap": 17.865617217315915,
+      "coverage": 80.3921568627451,
+      "crap": 19.178649237472765,
       "crate": "tact",
-      "cyclomatic": 16.0,
+      "cyclomatic": 17.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "contracts",
       "line": 9,
@@ -3951,68 +3959,72 @@
           "start": 37
         },
         {
-          "end": 47,
-          "start": 47
+          "end": 43,
+          "start": 43
         },
         {
-          "end": 52,
-          "start": 52
+          "end": 48,
+          "start": 48
         },
         {
-          "end": 57,
-          "start": 57
+          "end": 53,
+          "start": 53
         },
         {
           "end": 63,
           "start": 63
         },
         {
-          "end": 72,
-          "start": 72
+          "end": 68,
+          "start": 68
         },
         {
           "end": 77,
           "start": 77
         },
         {
-          "end": 81,
-          "start": 81
+          "end": 82,
+          "start": 82
         },
         {
-          "end": 85,
-          "start": 85
+          "end": 86,
+          "start": 86
         },
         {
-          "end": 89,
-          "start": 89
+          "end": 90,
+          "start": 90
         },
         {
-          "end": 96,
-          "start": 96
+          "end": 94,
+          "start": 94
         },
         {
-          "end": 100,
-          "start": 100
+          "end": 101,
+          "start": 101
         },
         {
           "end": 105,
           "start": 105
         },
         {
-          "end": 111,
-          "start": 111
+          "end": 110,
+          "start": 110
         },
         {
-          "end": 117,
-          "start": 117
+          "end": 116,
+          "start": 116
         },
         {
-          "end": 121,
-          "start": 121
+          "end": 122,
+          "start": 122
         },
         {
-          "end": 127,
-          "start": 127
+          "end": 126,
+          "start": 126
+        },
+        {
+          "end": 132,
+          "start": 132
         }
       ]
     },
@@ -4023,11 +4035,11 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "git",
-      "line": 237,
+      "line": 242,
       "uncovered": [
         {
-          "end": 243,
-          "start": 243
+          "end": 248,
+          "start": 248
         }
       ]
     },
@@ -4038,7 +4050,7 @@
       "cyclomatic": 22.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "mutate_repository",
-      "line": 359
+      "line": 364
     },
     {
       "coverage": 100.0,
@@ -4047,7 +4059,7 @@
       "cyclomatic": 11.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "prepare_repository",
-      "line": 340
+      "line": 345
     },
     {
       "coverage": 92.5925925925926,
@@ -4056,31 +4068,31 @@
       "cyclomatic": 19.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "repositories",
-      "line": 248,
+      "line": 253,
       "uncovered": [
         {
-          "end": 288,
-          "start": 288
+          "end": 293,
+          "start": 293
         },
         {
-          "end": 294,
-          "start": 294
+          "end": 299,
+          "start": 299
         },
         {
-          "end": 302,
-          "start": 302
+          "end": 307,
+          "start": 307
         },
         {
-          "end": 311,
-          "start": 311
+          "end": 316,
+          "start": 316
         },
         {
-          "end": 322,
-          "start": 322
+          "end": 327,
+          "start": 327
         },
         {
-          "end": 332,
-          "start": 332
+          "end": 337,
+          "start": 337
         }
       ]
     },
@@ -4091,11 +4103,11 @@
       "cyclomatic": 20.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "run",
-      "line": 132,
+      "line": 137,
       "uncovered": [
         {
-          "end": 195,
-          "start": 195
+          "end": 200,
+          "start": 200
         }
       ]
     },
@@ -4389,18 +4401,14 @@
       "line": 24
     },
     {
-      "coverage": 79.54545454545455,
-      "crap": 9.693193557475583,
+      "coverage": 82.05128205128204,
+      "crap": 9.468365953573054,
       "crate": "tact",
       "cyclomatic": 9.0,
       "file": "crates/tact/src/checks/metadata.rs",
       "function": "repository_ci",
       "line": 192,
       "uncovered": [
-        {
-          "end": 196,
-          "start": 196
-        },
         {
           "end": 200,
           "start": 200
@@ -4426,12 +4434,8 @@
           "start": 229
         },
         {
-          "end": 237,
-          "start": 237
-        },
-        {
-          "end": 243,
-          "start": 243
+          "end": 235,
+          "start": 235
         }
       ]
     },
@@ -4980,8 +4984,8 @@
       ]
     },
     {
-      "coverage": 86.66666666666667,
-      "crap": 2.0094814814814814,
+      "coverage": 80.0,
+      "crap": 2.032,
       "crate": "tact",
       "cyclomatic": 2.0,
       "file": "crates/tact/src/checks/runners.rs",
@@ -4993,7 +4997,7 @@
           "start": 121
         },
         {
-          "end": 128,
+          "end": 130,
           "start": 128
         }
       ]
@@ -5097,7 +5101,7 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "check_publication_token",
-      "line": 1159
+      "line": 1262
     },
     {
       "coverage": 88.0,
@@ -5106,113 +5110,113 @@
       "cyclomatic": 13.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "clean_profile",
-      "line": 1105,
+      "line": 1208,
       "uncovered": [
         {
-          "end": 1127,
-          "start": 1127
+          "end": 1230,
+          "start": 1230
         },
         {
-          "end": 1136,
-          "start": 1136
+          "end": 1239,
+          "start": 1239
         },
         {
-          "end": 1139,
-          "start": 1139
+          "end": 1242,
+          "start": 1242
         },
         {
-          "end": 1143,
-          "start": 1143
+          "end": 1246,
+          "start": 1246
         },
         {
-          "end": 1151,
-          "start": 1151
+          "end": 1254,
+          "start": 1254
         },
         {
-          "end": 1154,
-          "start": 1154
+          "end": 1257,
+          "start": 1257
         }
       ]
     },
     {
-      "coverage": 83.51648351648352,
-      "crap": 14.877820404447624,
+      "coverage": 83.33333333333334,
+      "crap": 14.907407407407405,
       "crate": "tact",
       "cyclomatic": 14.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "codeql_contract",
-      "line": 310,
+      "line": 312,
       "uncovered": [
         {
-          "end": 315,
-          "start": 315
+          "end": 317,
+          "start": 317
         },
         {
-          "end": 319,
-          "start": 319
+          "end": 321,
+          "start": 321
         },
         {
-          "end": 323,
-          "start": 323
+          "end": 325,
+          "start": 325
         },
         {
-          "end": 331,
-          "start": 331
+          "end": 333,
+          "start": 333
         },
         {
-          "end": 335,
-          "start": 335
+          "end": 337,
+          "start": 337
         },
         {
-          "end": 346,
-          "start": 346
+          "end": 348,
+          "start": 348
         },
         {
-          "end": 350,
-          "start": 350
+          "end": 352,
+          "start": 352
         },
         {
-          "end": 356,
-          "start": 356
+          "end": 358,
+          "start": 358
         },
         {
-          "end": 361,
-          "start": 361
+          "end": 363,
+          "start": 363
         },
         {
-          "end": 375,
-          "start": 375
+          "end": 377,
+          "start": 377
         },
         {
-          "end": 379,
-          "start": 379
+          "end": 381,
+          "start": 381
         },
         {
-          "end": 384,
-          "start": 384
+          "end": 386,
+          "start": 386
         },
         {
-          "end": 389,
-          "start": 389
+          "end": 391,
+          "start": 391
         },
         {
-          "end": 394,
-          "start": 394
+          "end": 396,
+          "start": 396
         },
         {
-          "end": 407,
-          "start": 407
+          "end": 409,
+          "start": 409
         }
       ]
     },
     {
       "coverage": 100.0,
-      "crap": 23.0,
+      "crap": 25.0,
       "crate": "tact",
-      "cyclomatic": 23.0,
+      "cyclomatic": 25.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "codeql_scripts",
-      "line": 458
+      "line": 460
     },
     {
       "coverage": 92.0,
@@ -5303,43 +5307,43 @@
       "cyclomatic": 28.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "environment_activation",
-      "line": 928,
+      "line": 1031,
       "uncovered": [
         {
-          "end": 964,
-          "start": 964
+          "end": 1067,
+          "start": 1067
         },
         {
-          "end": 981,
-          "start": 981
+          "end": 1084,
+          "start": 1084
         },
         {
-          "end": 985,
-          "start": 985
+          "end": 1088,
+          "start": 1088
         },
         {
-          "end": 991,
-          "start": 991
+          "end": 1094,
+          "start": 1094
         },
         {
-          "end": 998,
-          "start": 998
+          "end": 1101,
+          "start": 1101
         },
         {
-          "end": 1008,
-          "start": 1008
+          "end": 1111,
+          "start": 1111
         },
         {
-          "end": 1017,
-          "start": 1017
+          "end": 1120,
+          "start": 1120
         },
         {
-          "end": 1020,
-          "start": 1020
+          "end": 1123,
+          "start": 1123
         },
         {
-          "end": 1040,
-          "start": 1040
+          "end": 1143,
+          "start": 1143
         }
       ]
     },
@@ -5350,22 +5354,22 @@
       "cyclomatic": 5.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "execute",
-      "line": 421,
+      "line": 423,
       "uncovered": [
         {
-          "end": 439,
-          "start": 439
+          "end": 441,
+          "start": 441
         }
       ]
     },
     {
       "coverage": 100.0,
-      "crap": 10.0,
+      "crap": 11.0,
       "crate": "tact",
-      "cyclomatic": 10.0,
+      "cyclomatic": 11.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "gate_scripts",
-      "line": 710
+      "line": 780
     },
     {
       "coverage": 96.29629629629629,
@@ -5398,7 +5402,7 @@
       "cyclomatic": 7.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "prepare_activation_tools",
-      "line": 1087
+      "line": 1190
     },
     {
       "coverage": 100.0,
@@ -5407,7 +5411,7 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "prepare_host_tools",
-      "line": 1045
+      "line": 1148
     },
     {
       "coverage": 93.54838709677419,
@@ -5416,15 +5420,15 @@
       "cyclomatic": 5.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "reject_unsafe_exports",
-      "line": 1052,
+      "line": 1155,
       "uncovered": [
         {
-          "end": 1077,
-          "start": 1077
+          "end": 1180,
+          "start": 1180
         },
         {
-          "end": 1081,
-          "start": 1081
+          "end": 1184,
+          "start": 1184
         }
       ]
     },
@@ -5435,7 +5439,7 @@
       "cyclomatic": 10.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "run",
-      "line": 442
+      "line": 444
     },
     {
       "coverage": 88.3495145631068,
@@ -5444,55 +5448,55 @@
       "cyclomatic": 19.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "rust_releases",
-      "line": 802,
+      "line": 905,
       "uncovered": [
         {
-          "end": 818,
-          "start": 818
+          "end": 921,
+          "start": 921
         },
         {
-          "end": 824,
-          "start": 824
+          "end": 927,
+          "start": 927
         },
         {
-          "end": 831,
-          "start": 831
+          "end": 934,
+          "start": 934
         },
         {
-          "end": 837,
-          "start": 837
+          "end": 940,
+          "start": 940
         },
         {
-          "end": 845,
-          "start": 845
+          "end": 948,
+          "start": 948
         },
         {
-          "end": 850,
-          "start": 850
+          "end": 953,
+          "start": 953
         },
         {
-          "end": 858,
-          "start": 858
+          "end": 961,
+          "start": 961
         },
         {
-          "end": 866,
-          "start": 866
+          "end": 969,
+          "start": 969
         },
         {
-          "end": 872,
-          "start": 872
+          "end": 975,
+          "start": 975
         },
         {
-          "end": 881,
-          "start": 881
+          "end": 984,
+          "start": 984
         },
         {
-          "end": 887,
-          "start": 887
+          "end": 990,
+          "start": 990
         },
         {
-          "end": 895,
-          "start": 895
+          "end": 998,
+          "start": 998
         }
       ]
     },
@@ -5512,8 +5516,8 @@
       ]
     },
     {
-      "coverage": 85.85858585858585,
-      "crap": 12.407231173071393,
+      "coverage": 86.13861386138613,
+      "crap": 12.383515108691538,
       "crate": "tact",
       "cyclomatic": 12.0,
       "file": "crates/tact/src/checks/workflows.rs",
@@ -5537,55 +5541,61 @@
           "start": 209
         },
         {
-          "end": 222,
-          "start": 222
+          "end": 221,
+          "start": 221
         },
         {
-          "end": 236,
-          "start": 236
+          "end": 235,
+          "start": 235
         },
         {
-          "end": 255,
-          "start": 255
+          "end": 254,
+          "start": 254
         },
         {
-          "end": 262,
-          "start": 262
+          "end": 264,
+          "start": 264
         },
         {
-          "end": 269,
-          "start": 269
+          "end": 271,
+          "start": 271
         },
         {
-          "end": 275,
-          "start": 275
+          "end": 277,
+          "start": 277
         },
         {
-          "end": 282,
-          "start": 282
+          "end": 284,
+          "start": 284
         },
         {
-          "end": 286,
-          "start": 286
+          "end": 288,
+          "start": 288
         },
         {
-          "end": 292,
-          "start": 292
+          "end": 294,
+          "start": 294
         },
         {
-          "end": 305,
-          "start": 305
+          "end": 307,
+          "start": 307
         }
       ]
     },
     {
-      "coverage": 100.0,
-      "crap": 21.0,
+      "coverage": 97.5,
+      "crap": 25.009765625,
       "crate": "tact",
-      "cyclomatic": 21.0,
+      "cyclomatic": 25.0,
       "file": "crates/tact/src/checks/workflows.rs",
       "function": "trivy_scripts",
-      "line": 575
+      "line": 603,
+      "uncovered": [
+        {
+          "end": 723,
+          "start": 720
+        }
+      ]
     },
     {
       "coverage": 95.83333333333334,
@@ -5665,8 +5675,8 @@
       ]
     },
     {
-      "coverage": 88.46153846153845,
-      "crap": 7.075273099681384,
+      "coverage": 88.88888888888889,
+      "crap": 7.06721536351166,
       "crate": "tact",
       "cyclomatic": 7.0,
       "file": "crates/tact/src/checks/workflows/codeql_platform.rs",
@@ -5674,16 +5684,16 @@
       "line": 168,
       "uncovered": [
         {
-          "end": 177,
-          "start": 177
+          "end": 179,
+          "start": 179
         },
         {
-          "end": 192,
-          "start": 192
+          "end": 194,
+          "start": 194
         },
         {
-          "end": 196,
-          "start": 196
+          "end": 198,
+          "start": 198
         }
       ]
     },
@@ -5762,7 +5772,7 @@
       "cyclomatic": 3.0,
       "file": "crates/tact/src/checks/workflows/codeql_platform.rs",
       "function": "write_tool",
-      "line": 201
+      "line": 203
     },
     {
       "coverage": 97.67441860465115,
@@ -5789,16 +5799,16 @@
       "line": 65,
       "uncovered": [
         {
-          "end": 79,
-          "start": 79
+          "end": 83,
+          "start": 83
         },
         {
-          "end": 110,
-          "start": 110
+          "end": 114,
+          "start": 114
         },
         {
-          "end": 139,
-          "start": 139
+          "end": 140,
+          "start": 140
         }
       ]
     },
@@ -5818,7 +5828,7 @@
       "cyclomatic": 3.0,
       "file": "crates/tact/src/checks/workflows/hosted_cleanup.rs",
       "function": "trivy_contract",
-      "line": 147
+      "line": 148
     },
     {
       "coverage": 87.09677419354838,
@@ -5910,18 +5920,18 @@
     },
     {
       "coverage": 100.0,
-      "crap": 10.0,
+      "crap": 6.0,
       "crate": "tact",
-      "cyclomatic": 10.0,
+      "cyclomatic": 6.0,
       "file": "crates/tact/src/checks/workflows/trivy_mirrors.rs",
       "function": "scan",
-      "line": 82
+      "line": 80
     },
     {
       "coverage": 100.0,
-      "crap": 11.0,
+      "crap": 10.0,
       "crate": "tact",
-      "cyclomatic": 11.0,
+      "cyclomatic": 10.0,
       "file": "crates/tact/src/checks/workflows/trivy_mirrors.rs",
       "function": "scripts",
       "line": 41
@@ -6010,19 +6020,13 @@
       "line": 44
     },
     {
-      "coverage": 88.88888888888889,
-      "crap": 1.0013717421124828,
+      "coverage": 100.0,
+      "crap": 1.0,
       "crate": "tact",
       "cyclomatic": 1.0,
       "file": "crates/tact/src/ci.rs",
       "function": "trivy_rolled_over",
-      "line": 153,
-      "uncovered": [
-        {
-          "end": 159,
-          "start": 159
-        }
-      ]
+      "line": 153
     },
     {
       "coverage": 100.0,
