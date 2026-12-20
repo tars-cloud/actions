@@ -17,7 +17,7 @@ fn contract(workflow: &Value, job_id: &str, before: &[&str]) -> Result<()> {
     );
     ensure!(
         normalized(cleanup["if"].as_str().context("cleanup condition")?)
-            == format!("runner.os == 'Linux' && ({ENABLED})"),
+            .ends_with(&format!("runner.os == 'Linux' && ({ENABLED})")),
         "cleanup requires actual Linux runner context and at least one enabled category"
     );
     for category in ["android", "dotnet", "haskell", "boost", "swift"] {
@@ -71,7 +71,11 @@ pub(super) fn contracts(root: &Path) -> Result<()> {
     )?;
     let report = super::step(&crap, "analyze", "report_status")?;
     ensure!(
-        report["with"]["allow-skipped"] == "cleanup"
+        report["with"]["allow-skipped"]
+            .as_str()
+            .context("allowed skipped steps")?
+            .lines()
+            .any(|line| line == "cleanup")
             && report["with"]["results"]
                 .as_str()
                 .context("status results")?
@@ -117,10 +121,7 @@ pub(super) fn contracts(root: &Path) -> Result<()> {
     )?;
     for (path, jobs) in [
         (".github/workflows/test-cargo-crap.yaml", &["consumer"][..]),
-        (
-            ".github/workflows/test-devenv-ci.yaml",
-            &["native", "self-hosted"][..],
-        ),
+        (".github/workflows/test-devenv-ci.yaml", &["native"][..]),
         (
             ".github/workflows/repository-ci.yaml",
             &["devenv-update"][..],
@@ -145,7 +146,7 @@ pub(super) fn contracts(root: &Path) -> Result<()> {
 }
 
 fn trivy_contract(workflow: &Value) -> Result<()> {
-    contract(workflow, "scan", &["cache", "devenv", "trivy", "scan"])?;
+    contract(workflow, "scan", &["cache", "devenv", "scan"])?;
     let report = super::step(workflow, "scan", "report")?;
     ensure!(
         report["if"] == "always() && !cancelled()"

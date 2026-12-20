@@ -208,12 +208,4 @@ in
       '';
     };
   };
-
-  tasks = {
-    "actions:test" = lib.mkIf config.devenv.isTesting {
-      description = "Validate shared action behaviour and metadata";
-      before = [ "devenv:enterTest" ];
-      exec = config.enterTest;
-    };
-  };
 }

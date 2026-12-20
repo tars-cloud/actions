@@ -129,6 +129,19 @@ on:
         description: Optional commit status context.
         type: string
         default: Trivy Scan
+      change-detection:
+        description:
+          Skip scans on docs-only changes for PR, merge_group and push; bypassed on schedule and workflow_dispatch.
+        type: boolean
+        default: true
+      include-paths:
+        description: Additional newline-separated path globs that always trigger Trivy scanning.
+        type: string
+        default: ""
+      exclude-paths:
+        description: Additional newline-separated path globs ignored during Trivy change detection.
+        type: string
+        default: ""
     secrets:
       dependency-client-id:
         description: Optional read-only dependency App client ID.
@@ -188,6 +201,7 @@ jobs:
         uses: $/composite/setup-project/scripts/checkout
         with:
           ref: ${{ inputs.source-ref }}
+          fetch-depth: ${{ inputs.change-detection && '2' || '1' }}
           submodules: ${{ inputs.submodules && 'recursive' || 'false' }}
           lfs: ${{ inputs.lfs }}
           secretspec-profile: ${{ inputs.secretspec-profile }}
@@ -197,8 +211,116 @@ jobs:
           app-private-key: ${{ secrets.dependency-app-private-key }}
           dependency-token: ${{ secrets.dependency-token }}
 
+      - id: detect_changes
+        name: Detect Scannable Changes
+        env:
+          CHANGE_DETECTION: ${{ inputs.change-detection }}
+          SOURCE_REF: ${{ inputs.source-ref }}
+          INCLUDE_PATHS: ${{ inputs.include-paths }}
+          EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          if [[ $CHANGE_DETECTION != true || -n ${SOURCE_REF:-} || \
+            $GITHUB_EVENT_NAME == schedule || $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            printf 'should-run=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base=''
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              if git rev-parse --verify --quiet HEAD^2 >/dev/null 2>&1; then
+                base=$(git rev-parse HEAD^1)
+              else
+                base=${PR_BASE_SHA:-}
+              fi
+              ;;
+            merge_group) base=${MERGE_GROUP_BASE_SHA:-} ;;
+            push)
+              if [[ -n ${EVENT_BEFORE:-} && ! $EVENT_BEFORE =~ ^0+$ ]]; then
+                base=$EVENT_BEFORE
+              elif git rev-parse --verify --quiet HEAD~1 >/dev/null 2>&1; then
+                base=$(git rev-parse HEAD~1)
+              fi
+              ;;
+            *)
+              printf 'should-run=true\n' >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
+          if [[ -z $base ]]; then
+            printf 'should-run=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "${base}^{commit}" >/dev/null 2>&1; then
+            git fetch --no-tags --depth=1 origin "$base" >/dev/null 2>&1 || true
+          fi
+          if ! git cat-file -e "${base}^{commit}" >/dev/null 2>&1; then
+            printf 'should-run=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          glob_to_regex() {
+            local pattern=$1 out='' i=0 len=${#1} ch
+            while ((i < len)); do
+              if [[ ${pattern:i:3} == '**/' ]]; then
+                out+='(.*/)?'; ((i += 3))
+              elif [[ ${pattern:i:3} == '/**' ]]; then
+                out+='(/.*)?'; ((i += 3))
+              elif [[ ${pattern:i:2} == '**' ]]; then
+                out+='.*'; ((i += 2))
+              else
+                ch=${pattern:i:1}
+                case "$ch" in
+                  '*') out+='[^/]*' ;;
+                  '?') out+='[^/]' ;;
+                  '.'|'+'|'('|')'|'['|']'|'{'|'}'|'^'|'$'|'|'|"\\") out+="\\$ch" ;;
+                  *) out+="$ch" ;;
+                esac
+                ((i += 1))
+              fi
+            done
+            printf '%s' "$out"
+          }
+          matches_list() {
+            local path=$1 list=$2 line regex base_name=${1##*/}
+            while IFS= read -r line; do
+              line=${line%$'\r'}
+              [[ -n $line ]] || continue
+              regex=$(glob_to_regex "$line")
+              if [[ $path =~ ^${regex}$ ]] || [[ $line != */* && $base_name =~ ^${regex}$ ]]; then
+                return 0
+              fi
+            done <<< "$list"
+            return 1
+          }
+          default_excludes=$'**/*.md\ndocs/**\nLICENSE*\nCOPYING*\nNOTICE*\nCHANGELOG*\n.gitignore\n.editorconfig\n.prettierrc*\n.markdownlint*'
+          should_run=false
+          mapfile -d '' -t changed_files < <(git diff --name-only -z "$base" HEAD)
+          for file in "${changed_files[@]}"; do
+            [[ -n $file ]] || continue
+            if [[ -n ${INCLUDE_PATHS:-} ]] && matches_list "$file" "$INCLUDE_PATHS"; then
+              should_run=true
+              break
+            fi
+            if [[ -n ${EXCLUDE_PATHS:-} ]] && matches_list "$file" "$EXCLUDE_PATHS"; then
+              continue
+            fi
+            if matches_list "$file" "$default_excludes"; then
+              continue
+            fi
+            should_run=true
+            break
+          done
+          printf 'should-run=%s\n' "$should_run" >> "$GITHUB_OUTPUT"
+          if [[ $should_run == false ]]; then
+            echo '::notice::Skipping Trivy scan: only documentation or excluded paths changed.'
+            printf 'Skipped Trivy scan: only documentation or excluded paths changed.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - id: configuration
         name: Resolve Paths
+        if: steps.detect_changes.outputs.should-run == 'true'
         env:
           PROJECT_DIRECTORY: ${{ inputs.working-directory }}
           CONFIG_FILE: ${{ inputs.config-file }}
@@ -274,8 +396,8 @@ jobs:
       - id: free_disk_space
         name: Free Disk Space
         if: >-
-          runner.os == 'Linux' && (inputs.cleanup-android || inputs.cleanup-dotnet || inputs.cleanup-haskell ||
-          inputs.cleanup-boost || inputs.cleanup-swift)
+          steps.detect_changes.outputs.should-run == 'true' && runner.os == 'Linux' && (inputs.cleanup-android ||
+          inputs.cleanup-dotnet || inputs.cleanup-haskell || inputs.cleanup-boost || inputs.cleanup-swift)
         uses: $/composite/free-disk-space
         with:
           debug: ${{ inputs.debug }}
@@ -287,6 +409,7 @@ jobs:
 
       - id: cache
         name: Restore Trivy Database Cache
+        if: steps.detect_changes.outputs.should-run == 'true'
         uses: $/composite/setup-cache
         with:
           debug: ${{ inputs.debug }}
@@ -305,6 +428,7 @@ jobs:
 
       - id: devenv
         name: Prepare the Consumer Environment
+        if: steps.detect_changes.outputs.should-run == 'true'
         uses: $/composite/setup-devenv
         with:
           debug: ${{ inputs.debug }}
@@ -317,20 +441,9 @@ jobs:
           devenv-installable: ${{ inputs.devenv-installable }}
           warmup: "false"
 
-      - id: trivy
-        name: Validate Trivy from the Consumer Environment
-        uses: $/composite/setup-trivy
-        with:
-          debug: ${{ inputs.debug }}
-          github-token: ${{ steps.checkout.outputs.dependency-token }}
-          secretspec-profile: ${{ inputs.secretspec-profile }}
-          type: ${{ inputs.type }}
-          working-directory: ${{ inputs.working-directory }}
-          flake-shell: ${{ inputs.flake-shell }}
-          system: ${{ inputs.system || (inputs.runner-architecture == 'ARM64' && 'aarch64-linux') || '' }}
-
       - id: scan
-        name: Scan the Consumer Filesystem
+        name: Validate Trivy and Scan the Consumer Filesystem
+        if: steps.detect_changes.outputs.should-run == 'true'
         uses: $/composite/run-devenv
         env:
           SCAN_CONFIG: ${{ steps.configuration.outputs.config }}
@@ -339,6 +452,7 @@ jobs:
           SARIF_FILE: ${{ steps.configuration.outputs.sarif }}
           FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
           GATE_CONFIG: ${{ steps.configuration.outputs.gate-config }}
+          GATE_REPORT: ${{ steps.configuration.outputs.gate-report }}
           TRIVY_GITHUB_TOKEN: ${{ github.token }}
         with:
           debug: ${{ inputs.debug }}
@@ -349,6 +463,13 @@ jobs:
           flake-shell: ${{ inputs.flake-shell }}
           system: ${{ inputs.system || (inputs.runner-architecture == 'ARM64' && 'aarch64-linux') || '' }}
           run: |
+            trivy_binary=trivy
+            if [[ -n ${DEVENV_PROFILE:-} ]]; then trivy_binary="$DEVENV_PROFILE/bin/trivy"; fi
+            if ! command -v "$trivy_binary" >/dev/null 2>&1; then
+              echo '::error::Trivy is not installed in the selected consumer environment.'
+              exit 1
+            fi
+            "$trivy_binary" --version
             args=(filesystem --config "${SCAN_CONFIG:-/dev/null}")
             database_args=()
             mapfile -d '' -t database_args < "${SARIF_FILE%/*}/database-args"
@@ -356,51 +477,26 @@ jobs:
             if [[ ${TARS_DEBUG:-false} == true ]]; then args+=(--debug); fi
             code=0
             if [[ $FAIL_ON_FINDINGS == true && -z ${GATE_CONFIG:-} ]]; then code=1; fi
-            trivy_binary=trivy
-            if [[ -n ${DEVENV_PROFILE:-} ]]; then trivy_binary="$DEVENV_PROFILE/bin/trivy"; fi
             "$trivy_binary" "${args[@]}" --cache-dir "$TRIVY_CACHE_DIR" --timeout "${SCAN_TIMEOUT:-30m}" \
               --skip-version-check --format sarif --output "$SARIF_FILE" --exit-code "$code" -- "$SCAN_TARGET"
-
-      - id: evaluate_gate
-        name: Evaluate the Separate Findings Policy
-        if: >-
-          always() && steps.scan.outcome == 'success' && steps.configuration.outputs.gate-config != ''
-        uses: $/composite/run-devenv
-        env:
-          GATE_CONFIG: ${{ steps.configuration.outputs.gate-config }}
-          GATE_REPORT: ${{ steps.configuration.outputs.gate-report }}
-          SCAN_TARGET: ${{ steps.configuration.outputs.target }}
-          SCAN_TIMEOUT: ${{ inputs.scan-timeout }}
-          TRIVY_GITHUB_TOKEN: ${{ github.token }}
-        with:
-          debug: ${{ inputs.debug }}
-          github-token: ${{ steps.checkout.outputs.dependency-token }}
-          secretspec-profile: ${{ inputs.secretspec-profile }}
-          type: ${{ inputs.type }}
-          working-directory: ${{ inputs.working-directory }}
-          flake-shell: ${{ inputs.flake-shell }}
-          system: ${{ inputs.system || (inputs.runner-architecture == 'ARM64' && 'aarch64-linux') || '' }}
-          run: |
-            trivy_binary=trivy
-            if [[ -n ${DEVENV_PROFILE:-} ]]; then trivy_binary="$DEVENV_PROFILE/bin/trivy"; fi
-            logging=()
-            if [[ ${TARS_DEBUG:-false} == true ]]; then logging+=(--debug); fi
-            database_args=()
-            mapfile -d '' -t database_args < "${GATE_REPORT%/*}/database-args"
-            status=0
-            "$trivy_binary" "${logging[@]}" filesystem --config "$GATE_CONFIG" --cache-dir "$TRIVY_CACHE_DIR" \
-              --timeout "${SCAN_TIMEOUT:-30m}" --skip-version-check --format json --output "$GATE_REPORT" \
-              --exit-code 10 "${database_args[@]}" -- "$SCAN_TARGET" || status=$?
-            case "$status" in
-              0) findings=false ;;
-              10) findings=true ;;
-              *) echo '::error::Trivy gate scan did not complete.'; exit "$status" ;;
-            esac
-            printf '{"findings":%s}\n' "$findings" > "$DEVENV_RESULT_FILE"
+            if [[ -n ${GATE_CONFIG:-} ]]; then
+              logging=()
+              if [[ ${TARS_DEBUG:-false} == true ]]; then logging+=(--debug); fi
+              status=0
+              "$trivy_binary" "${logging[@]}" filesystem --config "$GATE_CONFIG" --cache-dir "$TRIVY_CACHE_DIR" \
+                --timeout "${SCAN_TIMEOUT:-30m}" --skip-version-check --format json --output "$GATE_REPORT" \
+                --exit-code 10 "${database_args[@]}" -- "$SCAN_TARGET" || status=$?
+              case "$status" in
+                0) findings=false ;;
+                10) findings=true ;;
+                *) echo '::error::Trivy gate scan did not complete.'; exit "$status" ;;
+              esac
+              printf '{"findings":%s}\n' "$findings" > "$DEVENV_RESULT_FILE"
+            fi
 
       - id: sarif
         name: Check for a Generated Report After Scanning
-        if: always() && steps.configuration.outcome == 'success'
+        if: always() && steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outcome == 'success'
         env:
           SARIF_FILE: ${{ steps.configuration.outputs.sarif }}
         run: |
@@ -410,7 +506,9 @@ jobs:
 
       - id: upload
         name: Upload Consumer Scan Results
-        if: always() && inputs.upload-sarif && steps.sarif.outputs.available == 'true'
+        if: >-
+          always() && steps.detect_changes.outputs.should-run == 'true' && inputs.upload-sarif &&
+          steps.sarif.outputs.available == 'true'
         uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           sarif_file: ${{ steps.configuration.outputs.sarif }}
@@ -418,7 +516,7 @@ jobs:
 
       - id: cleanup
         name: Remove the Temporary Report
-        if: always() && steps.configuration.outcome == 'success'
+        if: always() && steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outcome == 'success'
         env:
           SARIF_FILE: ${{ steps.configuration.outputs.sarif }}
           GATE_REPORT: ${{ steps.configuration.outputs.gate-report }}
@@ -429,9 +527,11 @@ jobs:
 
       - id: enforce_gate
         name: Enforce the Separate Findings Verdict
-        if: always() && steps.evaluate_gate.outcome == 'success'
+        if: >-
+          always() && steps.detect_changes.outputs.should-run == 'true' && steps.scan.outcome == 'success' &&
+          steps.configuration.outputs.gate-config != ''
         env:
-          FINDINGS: ${{ fromJSON(steps.evaluate_gate.outputs.result || '{}').findings }}
+          FINDINGS: ${{ fromJSON(steps.scan.outputs.result || '{}').findings }}
           FAIL_ON_FINDINGS: ${{ inputs.fail-on-findings }}
         run: |
           if [[ $FINDINGS == true ]]; then
@@ -454,13 +554,12 @@ jobs:
           results: |
             runner-configuration=${{ steps.validate_runner.outcome }}
             checkout=${{ steps.checkout.outcome }}
+            changes=${{ steps.detect_changes.outcome }}
             configuration=${{ steps.configuration.outcome }}
             sdk-cleanup=${{ steps.free_disk_space.outcome }}
             cache=${{ steps.cache.outcome }}
             devenv=${{ steps.devenv.outcome }}
-            trivy=${{ steps.trivy.outcome }}
             scan=${{ steps.scan.outcome }}
-            gate-scan=${{ steps.evaluate_gate.outcome }}
             gate-verdict=${{ steps.enforce_gate.outcome }}
             sarif=${{ steps.sarif.outcome }}
             upload=${{ steps.upload.outcome }}
@@ -468,8 +567,13 @@ jobs:
           allow-skipped: |
             sdk-cleanup
             upload
-            gate-scan
             gate-verdict
+            ${{ steps.detect_changes.outputs.should-run == 'false' && 'configuration' || '' }}
+            ${{ steps.detect_changes.outputs.should-run == 'false' && 'cache' || '' }}
+            ${{ steps.detect_changes.outputs.should-run == 'false' && 'devenv' || '' }}
+            ${{ steps.detect_changes.outputs.should-run == 'false' && 'scan' || '' }}
+            ${{ steps.detect_changes.outputs.should-run == 'false' && 'sarif' || '' }}
+            ${{ steps.detect_changes.outputs.should-run == 'false' && 'cleanup' || '' }}
           fail-on-error: "true"
           publish-status: ${{ inputs.publish-status }}
           status-context: ${{ inputs.status-context }}

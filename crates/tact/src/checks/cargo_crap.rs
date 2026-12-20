@@ -171,14 +171,24 @@ pub(crate) fn contracts(root: &Path) -> Result<()> {
         "public coverage must analyze the standalone fixture checkout and its own commit"
     );
     let matrix = &tests["jobs"]["native"]["strategy"]["matrix"];
+    let include = matrix["include"]
+        .as_array()
+        .context("paired native coverage matrix")?;
     ensure!(
-        matrix["architecture"] == json!(["AMD64", "ARM64"])
+        include.len() == 4
             && matrix.get("runner").is_none()
-            && matrix["type"] == json!(["devenv", "flakes"])
-            && matrix["merge-policy"] == json!(["any", "all"])
             && matrix.get("backend").is_none()
-            && matrix.get("exclude").is_none(),
-        "native coverage must test both LLVM policies on both architectures and environments without tarpaulin"
+            && ["AMD64", "ARM64"].iter().all(|arch| {
+                ["devenv", "flakes"].iter().all(|kind| {
+                    include
+                        .iter()
+                        .any(|row| row["architecture"] == *arch && row["type"] == *kind)
+                })
+            })
+            && ["any", "all"]
+                .iter()
+                .all(|policy| include.iter().any(|row| row["merge-policy"] == *policy)),
+        "native coverage must test both architectures, both environments and both LLVM policies"
     );
     ensure!(
         super::workflows::step(&tests, "native", "measure_fixture")?["with"][input]
@@ -245,6 +255,17 @@ fn bootstrap_contracts(root: &Path) -> Result<()> {
             && find_if.contains("github.event_name == 'push'")
             && find["with"]["working-directory"] == "${{ inputs.working-directory }}",
         "baseline lookup must cover compare and push events with the consumer working directory"
+    );
+    let restore = super::workflows::step(&workflow, "analyze", "restore_cache")?;
+    ensure!(
+        restore["with"]["tools"] == "cargo",
+        "Cargo CRAP must restore only Cargo caches"
+    );
+    let fast = super::workflows::step(&workflow, "analyze", "fast_reuse")?;
+    ensure!(
+        fast["uses"] == "$/composite/cargo-crap/scripts/github"
+            && fast["with"]["phase"] == "fast-reuse",
+        "Cargo CRAP must attempt pre-setup artifact reuse"
     );
     let analyze = super::workflows::step(&workflow, "analyze", "run_analysis")?;
     ensure!(
@@ -2143,5 +2164,164 @@ printf 'report-directory=%s\n' "$report" >> "$GITHUB_OUTPUT"
                 .unwrap(),
         )
         .unwrap();
+    }
+
+    #[test]
+    fn fast_reuse_action_revision_matches_analyze_script_and_reuses_identical_tree() {
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../..")
+            .canonicalize()
+            .unwrap();
+        let build = std::process::Command::new("cargo")
+            .args([
+                "build",
+                "--locked",
+                "--package",
+                "actions-crap",
+                "--message-format=json",
+            ])
+            .current_dir(&root)
+            .output()
+            .unwrap();
+        assert!(
+            build.status.success(),
+            "build actions-crap failed: {}",
+            String::from_utf8_lossy(&build.stderr)
+        );
+        let helper = String::from_utf8(build.stdout)
+            .unwrap()
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .filter(|msg| {
+                msg["reason"] == "compiler-artifact" && msg["target"]["name"] == "actions-crap"
+            })
+            .filter_map(|msg| msg["executable"].as_str().map(std::path::PathBuf::from))
+            .next_back()
+            .expect("actions-crap executable path from cargo build");
+        assert!(
+            helper.is_file(),
+            "missing built helper at {}",
+            helper.display()
+        );
+        let shell_revision = std::process::Command::new(crate::runner::executable("bash").unwrap())
+            .args([
+                "-euo",
+                "pipefail",
+                "-c",
+                r#"
+for file in "$TOOL_ROOT/crates/actions-crap/src/main.rs" "$TOOL_ROOT/Cargo.lock" "$ACTION_ROOT/scripts/analyze.sh" "$ACTION_ROOT/scripts/compiler-host.sh" "$ACTION_ROOT/scripts/install-cargo-crap.sh" "$ACTION_ROOT/scripts/dispatch.sh" "$ACTION_ROOT/scripts/environment.sh" "$ACTION_ROOT/scripts/platform.sh" "$ACTION_ROOT/scripts/schemas/report-v1.json" "$ACTION_ROOT/scripts/schemas/delta-v2.json" "$ACTION_ROOT/scripts/schemas/duplicates-v1.json"; do
+  if [[ $file == "$TOOL_ROOT/Cargo.lock" ]]; then
+    fingerprint=$("$CRAP_HELPER" normalize-lock "$file")
+    printf '%s' "$fingerprint"
+  else
+    fingerprint=$(sha256sum "$file")
+    printf '%s' "${fingerprint%% *}"
+  fi
+done | sha256sum | awk '{print $1}'
+"#,
+            ])
+            .env("TOOL_ROOT", &root)
+            .env("ACTION_ROOT", root.join("composite/cargo-crap"))
+            .env("CRAP_HELPER", &helper)
+            .output()
+            .unwrap();
+        assert!(shell_revision.status.success(), "{shell_revision:?}");
+        let expected_rev = String::from_utf8(shell_revision.stdout)
+            .unwrap()
+            .trim()
+            .to_owned();
+        assert_eq!(expected_rev.len(), 64);
+
+        let scratch = root.join(".tars/scratch/crap-fast-reuse");
+        std::fs::create_dir_all(&scratch).unwrap();
+        let temp = tempfile::tempdir_in(&scratch).unwrap();
+        let repo = temp.path().join("repo");
+        std::fs::create_dir_all(repo.join("src")).unwrap();
+        std::fs::write(repo.join("src/lib.rs"), "pub fn f() -> u8 { 1 }\n").unwrap();
+        super::git(&repo, &["init", "-b", "trunk"]).unwrap();
+        super::git(&repo, &["config", "user.name", "Test"]).unwrap();
+        super::git(&repo, &["config", "user.email", "test@example.invalid"]).unwrap();
+        super::git(&repo, &["add", "."]).unwrap();
+        super::git(&repo, &["commit", "-m", "feat: initial"]).unwrap();
+        let pr_commit = super::git(&repo, &["rev-parse", "HEAD"]).unwrap();
+        // Create an empty commit with the EXACT same Git tree SHA (simulating a squash merge).
+        super::git(
+            &repo,
+            &["commit", "--allow-empty", "-m", "feat: initial (#1)"],
+        )
+        .unwrap();
+        let trunk_commit = super::git(&repo, &["rev-parse", "HEAD"]).unwrap();
+        assert_ne!(pr_commit, trunk_commit);
+
+        let baseline_dir = temp.path().join("baseline");
+        std::fs::create_dir_all(baseline_dir.join("current-reports")).unwrap();
+        let baseline_json = r#"{"version":"0.11.0","entries":[{"file":"src/lib.rs","function":"f","line":1,"cyclomatic":1.0,"coverage":100.0,"crap":1.0}],"diagnostics":{"analyzed_files":1,"lcov_files":1,"matched_files":1,"source_only":{"count":0,"examples":[]},"lcov_only":{"count":0,"examples":[]}}}"#;
+        let badge_json =
+            r#"{"schemaVersion":1,"label":"CRAP","message":"0 flagged","color":"brightgreen"}"#;
+        std::fs::write(baseline_dir.join("baseline.json"), baseline_json).unwrap();
+        std::fs::write(baseline_dir.join("crap-badge.json"), badge_json).unwrap();
+        std::fs::write(
+            baseline_dir.join("current-reports/lcov.info"),
+            "SF:src/lib.rs\nDA:1,1\nend_of_record\n",
+        )
+        .unwrap();
+        let sha_of = |path: &std::path::Path| -> String {
+            let out = std::process::Command::new("sha256sum")
+                .arg(path)
+                .output()
+                .unwrap();
+            String::from_utf8(out.stdout)
+                .unwrap()
+                .split_whitespace()
+                .next()
+                .unwrap()
+                .to_owned()
+        };
+        let metadata = serde_json::json!({
+            "complete": true,
+            "operation": "compare",
+            "commit": pr_commit,
+            "baseline_commit": pr_commit,
+            "baseline_source": "artifact",
+            "profile": {
+                "contract": 1,
+                "action": expected_rev,
+                "environment": "devenv",
+                "shell": ".#default",
+                "llvm_profile_merge": {"failure_mode": "any", "profdata_flags": ""},
+                "packages": [],
+                "features": [],
+                "config": "fail-above = false\nfail-regression = false\nmissing = \"pessimistic\"\nsort = \"file\"\nthreshold = 30.0\nepsilon = 0.01\n"
+            },
+            "baseline_hash": sha_of(&baseline_dir.join("baseline.json")),
+            "badge_hash": sha_of(&baseline_dir.join("crap-badge.json")),
+            "run_id": "10",
+            "head_commit": pr_commit
+        });
+        std::fs::write(
+            baseline_dir.join("metadata.json"),
+            serde_json::to_string_pretty(&metadata).unwrap(),
+        )
+        .unwrap();
+
+        let (success, output) = super::invoke_custom(
+            &root,
+            ("fast-reuse", "push", &trunk_commit, ""),
+            Some(&repo),
+            vec![super::Response {
+                method: "GET",
+                path: "git/ref/heads/crap".into(),
+                status: 404,
+                body: serde_json::json!({"message": "Not Found"}),
+            }],
+            Some(&baseline_dir),
+        )
+        .unwrap();
+        assert!(success, "fast-reuse failed: {output}");
+        let values = crate::output::values(&output).unwrap();
+        assert_eq!(values["reused"], "true");
+        assert_eq!(values["complete"], "true");
+        assert_eq!(values["quality"], "pass");
+        assert_eq!(values["needs-record"], "true");
     }
 }

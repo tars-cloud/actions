@@ -64,18 +64,16 @@ pub(super) fn scripts(root: &Path) -> Result<()> {
             scan(root, &workflow, enabled, gate)?;
         }
     }
-    for id in ["scan", "evaluate_gate"] {
-        super::execute(
-            root,
-            &workflow,
-            "scan",
-            id,
-            json!({
-                "env":{"SARIF_FILE":"report/results.sarif","GATE_REPORT":"report/gate.json"},
-                "commands":{"trivy":[]}, "expect":{"exit":1,"calls":[]}
-            }),
-        )?;
-    }
+    super::execute(
+        root,
+        &workflow,
+        "scan",
+        "scan",
+        json!({
+            "env":{"SARIF_FILE":"report/results.sarif","GATE_REPORT":"report/gate.json"},
+            "commands":{"trivy":[{"args":["--version"],"exit":0}]}, "expect":{"exit":1,"calls":[{"command":"trivy","args":["--version"]}]}
+        }),
+    )?;
     Ok(())
 }
 
@@ -86,46 +84,67 @@ fn scan(root: &Path, workflow: &serde_json::Value, enabled: bool, gate: bool) ->
     } else {
         String::new()
     };
-    let id = if gate { "evaluate_gate" } else { "scan" };
-    let mut args = vec!["filesystem", "--config", "policy with spaces.yaml"];
-    if !gate {
-        args.extend(&repositories);
-    }
-    args.extend([
+    let mut sarif_args = vec!["filesystem", "--config", "policy with spaces.yaml"];
+    sarif_args.extend(&repositories);
+    sarif_args.extend([
         "--cache-dir",
         "cache",
         "--timeout",
         "30m",
         "--skip-version-check",
         "--format",
-        if gate { "json" } else { "sarif" },
+        "sarif",
         "--output",
-        if gate {
-            "report with spaces/gate.json"
-        } else {
-            "report with spaces/results.sarif"
-        },
+        "report with spaces/results.sarif",
         "--exit-code",
-        if gate { "10" } else { "0" },
+        if gate { "0" } else { "1" },
+        "--",
+        "target with spaces",
     ]);
+    let mut calls = vec![
+        json!({"args":["--version"],"exit":0}),
+        json!({"args":sarif_args,"exit":0}),
+    ];
+    let mut expected_calls = vec![
+        json!({"command":"trivy","args":["--version"]}),
+        json!({"command":"trivy","args":sarif_args}),
+    ];
     if gate {
-        args.extend(&repositories);
+        let mut gate_args = vec![
+            "filesystem",
+            "--config",
+            "policy with spaces.yaml",
+            "--cache-dir",
+            "cache",
+            "--timeout",
+            "30m",
+            "--skip-version-check",
+            "--format",
+            "json",
+            "--output",
+            "report with spaces/gate.json",
+            "--exit-code",
+            "10",
+        ];
+        gate_args.extend(&repositories);
+        gate_args.extend(["--", "target with spaces"]);
+        calls.push(json!({"args":gate_args,"exit":0}));
+        expected_calls.push(json!({"command":"trivy","args":gate_args}));
     }
-    args.extend(["--", "target with spaces"]);
     let case = json!({
-        "env":{"SCAN_CONFIG":"policy with spaces.yaml","GATE_CONFIG":"policy with spaces.yaml","FAIL_ON_FINDINGS":"true",
+        "env":{"SCAN_CONFIG":"policy with spaces.yaml","GATE_CONFIG":if gate {"policy with spaces.yaml"} else {""},"FAIL_ON_FINDINGS":"true",
             "SARIF_FILE":"report with spaces/results.sarif","GATE_REPORT":"report with spaces/gate.json",
             "SCAN_TARGET":"target with spaces","TRIVY_CACHE_DIR":"cache","DEVENV_RESULT_FILE":"result.json"},
         "files":{"report with spaces/database-args":encoded,"policy with spaces.yaml":"severity:\n  - MEDIUM\n"},
-        "commands":{"trivy":[{"args":args,"exit":0}]},
-        "expect":{"exit":0,"calls":[{"command":"trivy","args":args}],"files":{"policy with spaces.yaml":"severity:\n  - MEDIUM\n"}}
+        "commands":{"trivy":calls},
+        "expect":{"exit":0,"calls":expected_calls,"files":{"policy with spaces.yaml":"severity:\n  - MEDIUM\n"}}
     });
-    super::execute(root, workflow, "scan", id, case.clone())?;
+    super::execute(root, workflow, "scan", "scan", case.clone())?;
     let mut clean = case;
     clean["env"]["DEVENV_PROFILE"] = json!("${workspace}/profile");
     clean["commands"]["ambient-trivy"] = json!([{"args":[],"exit":99}]);
     clean["command-paths"] =
         json!({"trivy":["${workspace}/profile/bin/trivy"],"ambient-trivy":["${bin}/trivy"]});
-    super::execute(root, workflow, "scan", id, clean)
+    super::execute(root, workflow, "scan", "scan", clean)
         .context("mirror selection in clean consumer profile")
 }

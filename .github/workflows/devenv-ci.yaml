@@ -121,6 +121,20 @@ on:
         description: Compiled-cache discriminator for external environment inputs.
         type: string
         default: ""
+      change-detection:
+        description:
+          Skip CI on docs-only or excluded changes for PR, merge_group and push; bypassed on schedule and
+          workflow_dispatch.
+        type: boolean
+        default: false
+      include-paths:
+        description: Additional newline-separated path globs that always trigger CI when change-detection is enabled.
+        type: string
+        default: ""
+      exclude-paths:
+        description: Additional newline-separated path globs ignored during CI change detection.
+        type: string
+        default: ""
     secrets:
       dependency-token:
         description: Optional existing dependency read token.
@@ -175,11 +189,137 @@ jobs:
             *) echo '::error::runner-architecture must be AMD64 or ARM64.'; exit 1 ;;
           esac
 
+      - id: detect_changes
+        name: Detect CI-Relevant Changes
+        env:
+          CHANGE_DETECTION: ${{ inputs.change-detection }}
+          INCLUDE_PATHS: ${{ inputs.include-paths }}
+          EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+          MERGE_GROUP_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
+        run: |
+          if [[ $CHANGE_DETECTION != true || $GITHUB_EVENT_NAME == schedule || $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            printf 'should-run=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          api="${GITHUB_API_URL:-https://api.github.com}/repos/${GITHUB_REPOSITORY}"
+          changed_files=()
+          fetch_failed=false
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              if [[ -z ${PR_NUMBER:-} ]] || ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+                fetch_failed=true
+              else
+                page=1
+                while :; do
+                  response=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+                    "$api/pulls/$PR_NUMBER/files?per_page=100&page=$page") || { fetch_failed=true; break; }
+                  count=$(jq 'length' <<< "$response") || { fetch_failed=true; break; }
+                  while IFS= read -r path; do
+                    [[ -n $path ]] && changed_files+=("$path")
+                  done < <(jq -r '.[] | .filename, (.previous_filename // empty)' <<< "$response")
+                  if ((count < 100 || page >= 3)); then
+                    if ((count >= 100 && page >= 3)); then fetch_failed=true; fi
+                    break
+                  fi
+                  ((page += 1))
+                done
+              fi
+              ;;
+            merge_group|push)
+              base=$EVENT_BEFORE
+              head=$GITHUB_SHA
+              if [[ $GITHUB_EVENT_NAME == merge_group ]]; then
+                base=$MERGE_GROUP_BASE_SHA
+                head=${MERGE_GROUP_HEAD_SHA:-$GITHUB_SHA}
+              fi
+              if [[ -z ${base:-} || $base =~ ^0+$ ]] || ! command -v curl >/dev/null 2>&1 || ! command -v jq >/dev/null 2>&1; then
+                fetch_failed=true
+              else
+                response=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+                  "$api/compare/${base}...${head}") || fetch_failed=true
+                if [[ $fetch_failed == false ]]; then
+                  count=$(jq '.files | length' <<< "$response") || fetch_failed=true
+                  if [[ $fetch_failed == false && $count -ge 300 ]]; then fetch_failed=true; fi
+                  if [[ $fetch_failed == false ]]; then
+                    while IFS= read -r path; do
+                      [[ -n $path ]] && changed_files+=("$path")
+                    done < <(jq -r '.files[] | .filename, (.previous_filename // empty)' <<< "$response")
+                  fi
+                fi
+              fi
+              ;;
+            *) fetch_failed=true ;;
+          esac
+          if [[ $fetch_failed == true ]]; then
+            printf 'should-run=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          glob_to_regex() {
+            local pattern=$1 out='' i=0 len=${#1} ch
+            while ((i < len)); do
+              if [[ ${pattern:i:3} == '**/' ]]; then
+                out+='(.*/)?'; ((i += 3))
+              elif [[ ${pattern:i:3} == '/**' ]]; then
+                out+='(/.*)?'; ((i += 3))
+              elif [[ ${pattern:i:2} == '**' ]]; then
+                out+='.*'; ((i += 2))
+              else
+                ch=${pattern:i:1}
+                case "$ch" in
+                  '*') out+='[^/]*' ;;
+                  '?') out+='[^/]' ;;
+                  '.'|'+'|'('|')'|'['|']'|'{'|'}'|'^'|'$'|'|'|"\\") out+="\\$ch" ;;
+                  *) out+="$ch" ;;
+                esac
+                ((i += 1))
+              fi
+            done
+            printf '%s' "$out"
+          }
+          matches_list() {
+            local path=$1 list=$2 line regex base_name=${1##*/}
+            while IFS= read -r line; do
+              line=${line%$'\r'}
+              [[ -n $line ]] || continue
+              regex=$(glob_to_regex "$line")
+              if [[ $path =~ ^${regex}$ ]] || [[ $line != */* && $base_name =~ ^${regex}$ ]]; then
+                return 0
+              fi
+            done <<< "$list"
+            return 1
+          }
+          default_excludes=$'**/*.md\ndocs/**\nLICENSE*\nCOPYING*\nNOTICE*\nCHANGELOG*'
+          should_run=false
+          for file in "${changed_files[@]}"; do
+            [[ -n $file ]] || continue
+            if [[ -n ${INCLUDE_PATHS:-} ]] && matches_list "$file" "$INCLUDE_PATHS"; then
+              should_run=true
+              break
+            fi
+            if [[ -n ${EXCLUDE_PATHS:-} ]] && matches_list "$file" "$EXCLUDE_PATHS"; then
+              continue
+            fi
+            if matches_list "$file" "$default_excludes"; then
+              continue
+            fi
+            should_run=true
+            break
+          done
+          printf 'should-run=%s\n' "$should_run" >> "$GITHUB_OUTPUT"
+          if [[ $should_run == false ]]; then
+            echo '::notice::Skipping Devenv CI: only documentation or excluded paths changed.'
+            printf 'Skipped Devenv CI: only documentation or excluded paths changed.\n' >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - id: free_disk_space
         name: Free Disk Space
         if: >-
-          runner.os == 'Linux' && (inputs.cleanup-android || inputs.cleanup-dotnet || inputs.cleanup-haskell ||
-          inputs.cleanup-boost || inputs.cleanup-swift)
+          steps.detect_changes.outputs.should-run == 'true' && runner.os == 'Linux' && (inputs.cleanup-android ||
+          inputs.cleanup-dotnet || inputs.cleanup-haskell || inputs.cleanup-boost || inputs.cleanup-swift)
         uses: $/composite/free-disk-space
         with:
           debug: ${{ inputs.debug }}
@@ -191,6 +331,7 @@ jobs:
 
       - id: set_up_project
         name: Set Up the Project
+        if: steps.detect_changes.outputs.should-run == 'true'
         uses: $/composite/setup-project
         with:
           debug: ${{ inputs.debug }}
@@ -224,7 +365,7 @@ jobs:
 
       - id: run_lint
         name: Run Project Lint
-        if: inputs.lint-command != ''
+        if: steps.detect_changes.outputs.should-run == 'true' && inputs.lint-command != ''
         uses: $/composite/run-devenv
         env:
           GITHUB_TOKEN: ${{ steps.set_up_project.outputs.dependency-token }}
@@ -242,7 +383,7 @@ jobs:
 
       - id: run_tests
         name: Run Project Tests
-        if: always() && steps.set_up_project.outcome == 'success'
+        if: always() && steps.detect_changes.outputs.should-run == 'true' && steps.set_up_project.outcome == 'success'
         uses: $/composite/run-devenv
         env:
           TEST_COMMAND: ${{ inputs.test-command }}
@@ -274,6 +415,7 @@ jobs:
           title: ${{ inputs.job-name }}
           results: |
             runner-configuration=${{ steps.validate_runner.outcome }}
+            changes=${{ steps.detect_changes.outcome }}
             sdk-cleanup=${{ steps.free_disk_space.outcome }}
             setup=${{ steps.set_up_project.outcome }}
             lint=${{ steps.run_lint.outcome }}
@@ -281,4 +423,6 @@ jobs:
           allow-skipped: |
             sdk-cleanup
             lint
+            ${{ steps.detect_changes.outputs.should-run == 'false' && 'setup' || '' }}
+            ${{ steps.detect_changes.outputs.should-run == 'false' && 'tests' || '' }}
           fail-on-error: "true"

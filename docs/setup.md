@@ -1,7 +1,7 @@
 # Project Setup and Runners
 
-These interfaces target `v4` releases.
-Pin a published `v4` full commit SHA when adopting them; see the [migration guide](migration.md) when upgrading from `v3`.
+These interfaces target `v5` releases.
+Pin a published `v5` full commit SHA when adopting them; see the [migration guide](migration.md) when upgrading from `v4`.
 
 ## Runner Selection
 
@@ -43,7 +43,7 @@ jobs:
         architecture:
           - AMD64
           - ARM64
-    uses: tars-cloud/actions/.github/workflows/devenv-ci.yaml@v4 # Pin a published release SHA.
+    uses: tars-cloud/actions/.github/workflows/devenv-ci.yaml@v5 # Pin a published release SHA.
     with:
       runner-architecture: ${{ matrix.architecture }}
 ```

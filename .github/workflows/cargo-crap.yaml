@@ -125,6 +125,18 @@ on:
           Publish baseline.json and crap-badge.json to the orphan crap branch after a baseline branch measurement.
         type: boolean
         default: true
+      change-detection:
+        description: Reuse a compatible validated artifact before environment setup when the tree or inputs match.
+        type: boolean
+        default: true
+      include-paths:
+        description: Additional newline-separated path globs that always trigger fresh Cargo CRAP measurement.
+        type: string
+        default: ""
+      exclude-paths:
+        description: Additional newline-separated path globs ignored during Cargo CRAP change detection.
+        type: string
+        default: ""
     secrets:
       TARS_CLOUD_S3_ACCESS_KEY:
         required: false
@@ -197,10 +209,19 @@ jobs:
       contents: read
       actions: read
     outputs:
-      result: ${{ steps.run_analysis.outputs.result }}
-      quality: ${{ steps.run_analysis.outputs.quality }}
-      severity: ${{ steps.run_analysis.outputs.severity }}
-      complete: ${{ steps.run_analysis.outputs.complete }}
+      result:
+        ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.result ||
+        steps.run_analysis.outputs.result }}
+      quality:
+        ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.quality ||
+        steps.run_analysis.outputs.quality }}
+      severity:
+        ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.severity ||
+        steps.run_analysis.outputs.severity }}
+      complete:
+        ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.complete ||
+        steps.run_analysis.outputs.complete }}
+      needs-record: ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.needs-record || 'true' }}
       commit: ${{ steps.resolve_revision.outputs.commit }}
       baseline-commit: ${{ steps.resolve_revision.outputs.baseline-commit }}
       baseline-branch: ${{ steps.resolve_revision.outputs.baseline-branch }}
@@ -256,6 +277,8 @@ jobs:
           baseline-commit: ${{ steps.resolve_revision.outputs.baseline-commit }}
           working-directory: ${{ inputs.working-directory }}
           analysis-id: ${{ inputs.analysis-id }}
+          include-paths: ${{ inputs.include-paths }}
+          exclude-paths: ${{ inputs.exclude-paths }}
 
       - id: download_baseline
         name: Download the Baseline Candidate
@@ -269,11 +292,39 @@ jobs:
           path: ${{ runner.temp }}/cargo-crap-baseline
           merge-multiple: true
 
+      - id: fast_reuse
+        name: Reuse Compatible Artifact Before Setup
+        if: steps.download_baseline.outcome == 'success'
+        continue-on-error: true
+        uses: $/composite/cargo-crap/scripts/github
+        with:
+          phase: fast-reuse
+          baseline-branch: ${{ steps.resolve_revision.outputs.baseline-branch }}
+          baseline-commit: ${{ steps.resolve_revision.outputs.baseline-commit }}
+          head-commit: ${{ steps.resolve_revision.outputs.head-commit }}
+          operation: ${{ steps.resolve_revision.outputs.operation }}
+          bootstrapped: ${{ steps.resolve_revision.outputs.bootstrapped }}
+          working-directory: ${{ inputs.working-directory }}
+          report-directory: ${{ runner.temp }}/cargo-crap-baseline
+          analysis-id: ${{ inputs.analysis-id }}
+          change-detection: ${{ inputs.change-detection }}
+          include-paths: ${{ inputs.include-paths }}
+          exclude-paths: ${{ inputs.exclude-paths }}
+          threshold: ${{ inputs.threshold }}
+          epsilon: ${{ inputs.epsilon }}
+          strict-bootstrap: ${{ inputs.strict-bootstrap }}
+          packages: ${{ inputs.packages }}
+          features: ${{ inputs.features }}
+          environment-type: ${{ inputs.type }}
+          flake-shell: ${{ inputs.flake-shell }}
+          llvm-profile-merge-failure-mode: ${{ inputs.llvm-profile-merge-failure-mode }}
+          publish-records: ${{ inputs.publish-records }}
+
       - id: free_disk_space
         name: Free Disk Space
         if: >-
-          runner.os == 'Linux' && (inputs.cleanup-android || inputs.cleanup-dotnet || inputs.cleanup-haskell ||
-          inputs.cleanup-boost || inputs.cleanup-swift)
+          steps.fast_reuse.outputs.reused != 'true' && runner.os == 'Linux' && (inputs.cleanup-android ||
+          inputs.cleanup-dotnet || inputs.cleanup-haskell || inputs.cleanup-boost || inputs.cleanup-swift)
         uses: $/composite/free-disk-space
         with:
           debug: ${{ inputs.debug }}
@@ -285,6 +336,7 @@ jobs:
 
       - id: restore_cache
         name: Restore Consumer Tool Caches
+        if: steps.fast_reuse.outputs.reused != 'true'
         uses: $/composite/setup-cache
         with:
           debug: ${{ inputs.debug }}
@@ -292,7 +344,7 @@ jobs:
           system: ${{ inputs.system || (inputs.runner-architecture == 'ARM64' && 'aarch64-linux') || '' }}
           working-directory: ${{ inputs.working-directory }}
           flake-shell: ${{ inputs.flake-shell }}
-          tools: auto
+          tools: cargo
           s3-endpoint: ${{ steps.check_out_repository.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_ENDPOINT || '' }}
           s3-bucket: ${{ steps.check_out_repository.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_BUCKET || '' }}
           s3-region: ${{ steps.check_out_repository.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_REGION || '' }}
@@ -305,6 +357,7 @@ jobs:
 
       - id: set_up_devenv
         name: Prepare the Consumer Environment
+        if: steps.fast_reuse.outputs.reused != 'true'
         uses: $/composite/setup-devenv
         with:
           debug: ${{ inputs.debug }}
@@ -319,6 +372,7 @@ jobs:
 
       - id: run_analysis
         name: Measure and Compare Cargo CRAP
+        if: steps.fast_reuse.outputs.reused != 'true'
         uses: $/composite/cargo-crap
         with:
           debug: ${{ inputs.debug }}
@@ -344,26 +398,32 @@ jobs:
 
       - id: upload_reports
         name: Upload Completed Reports
-        if: always() && steps.run_analysis.outputs.complete == 'true'
+        if: >-
+          always() && (steps.fast_reuse.outputs.complete == 'true' || steps.run_analysis.outputs.complete == 'true')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: cargo-crap-${{ inputs.analysis-id }}
           path: |
-            ${{ steps.run_analysis.outputs.report-directory }}/baseline.json
-            ${{ steps.run_analysis.outputs.report-directory }}/crap-badge.json
-            ${{ steps.run_analysis.outputs.report-directory }}/metadata.json
-            ${{ steps.run_analysis.outputs.report-directory }}/result.json
-            ${{ steps.run_analysis.outputs.report-directory }}/summary.md
-            ${{ steps.run_analysis.outputs.report-directory }}/current-reports/*.json
-            ${{ steps.run_analysis.outputs.report-directory }}/current-reports/lcov.info
+            ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.report-directory || steps.run_analysis.outputs.report-directory }}/baseline.json
+            ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.report-directory || steps.run_analysis.outputs.report-directory }}/crap-badge.json
+            ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.report-directory || steps.run_analysis.outputs.report-directory }}/metadata.json
+            ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.report-directory || steps.run_analysis.outputs.report-directory }}/result.json
+            ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.report-directory || steps.run_analysis.outputs.report-directory }}/summary.md
+            ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.report-directory || steps.run_analysis.outputs.report-directory }}/current-reports/*.json
+            ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.report-directory || steps.run_analysis.outputs.report-directory }}/current-reports/lcov.info
           if-no-files-found: error
 
       - id: enforce_quality
         name: Enforce the Quality Verdict
-        if: always() && steps.run_analysis.outputs.complete == 'true'
+        if: >-
+          always() && (steps.fast_reuse.outputs.complete == 'true' || steps.run_analysis.outputs.complete == 'true')
         env:
-          QUALITY: ${{ steps.run_analysis.outputs.quality }}
-          SEVERITY: ${{ steps.run_analysis.outputs.severity }}
+          QUALITY:
+            ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.quality ||
+            steps.run_analysis.outputs.quality }}
+          SEVERITY:
+            ${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outputs.severity ||
+            steps.run_analysis.outputs.severity }}
         run: |
           case "$SEVERITY" in
             info) echo '::notice::Cargo CRAP INFO: All functions are within the threshold; no regressions detected.' ;;
@@ -381,14 +441,16 @@ jobs:
           debug: ${{ inputs.debug }}
           title: ${{ inputs.job-name }}
           fail-on-error: "true"
-          allow-skipped: cleanup
+          allow-skipped: |
+            cleanup
+            ${{ steps.fast_reuse.outputs.reused == 'true' && 'environment' || '' }}
           results: |
             runner-configuration=${{ steps.validate_runner.outcome }}
             revisions=${{ steps.resolve_revision.outcome }}
             checkout=${{ steps.check_out_repository.outcome }}
             cleanup=${{ steps.free_disk_space.outcome }}
             environment=${{ steps.set_up_devenv.outcome }}
-            analysis=${{ steps.run_analysis.outcome }}
+            analysis=${{ steps.fast_reuse.outputs.reused == 'true' && steps.fast_reuse.outcome || steps.run_analysis.outcome }}
             artifacts=${{ steps.upload_reports.outcome }}
             quality=${{ steps.enforce_quality.outcome }}
 
@@ -455,7 +517,7 @@ jobs:
     needs: analyze
     if: >-
       always() && inputs.publish-records && needs.analyze.outputs.complete == 'true' && needs.analyze.outputs.operation
-      == 'measure'
+      == 'measure' && needs.analyze.outputs.needs-record != 'false'
     env:
       RECORD_APP_CONFIGURED: ${{ secrets.client-id != '' || secrets.app-private-key != '' }}
     runs-on:

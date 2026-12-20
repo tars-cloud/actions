@@ -36,11 +36,7 @@ pub(super) fn contracts(root: &Path) -> Result<()> {
         workflow["permissions"] == json!({"contents":"read"}),
         "read-only job token"
     );
-    for (id, action) in [
-        ("devenv", "setup-devenv"),
-        ("update", "run-devenv"),
-        ("validate", "run-devenv"),
-    ] {
+    for (id, action) in [("devenv", "setup-devenv"), ("validate", "run-devenv")] {
         let s = step(&workflow, "update", id)?;
         ensure!(
             s["uses"] == format!("$/composite/{action}"),
@@ -57,6 +53,15 @@ pub(super) fn contracts(root: &Path) -> Result<()> {
             "validation must gate publication"
         );
     }
+    let update_step = step(&workflow, "update", "update")?;
+    ensure!(
+        update_step.get("uses").is_none()
+            && update_step["working-directory"] == "${{ inputs.working-directory }}"
+            && update_step["env"]["DEPENDENCY_GITHUB_TOKEN"]
+                == "${{ steps.checkout.outputs.dependency-token }}"
+            && update_step.get("continue-on-error").is_none(),
+        "update must run directly with the prepared bootstrap CLI in working-directory"
+    );
     for id in ["app-token", "pull-request"] {
         ensure!(
             step(&workflow, "update", id)?["if"] == "${{ !inputs.dry-run }}",

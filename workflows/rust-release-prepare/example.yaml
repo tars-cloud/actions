@@ -27,7 +27,7 @@ jobs:
   # -------------------------------------------------
   candidate:
     name: Resolve Release Candidate
-    uses: tars-cloud/actions/.github/workflows/rust-release-candidate.yaml@v4
+    uses: tars-cloud/actions/.github/workflows/rust-release-candidate.yaml@v5
     with:
       commit-sha: ${{ github.sha }}
       recover-pending: ${{ inputs.recover-pending || false }}
@@ -39,7 +39,7 @@ jobs:
     name: Prepare Release PR
     needs: candidate
     if: needs.candidate.outputs.prepare-ready == 'true'
-    uses: tars-cloud/actions/.github/workflows/rust-release-prepare.yaml@v4
+    uses: tars-cloud/actions/.github/workflows/rust-release-prepare.yaml@v5
     with:
       commit-sha: ${{ github.sha }}
     secrets:
@@ -91,7 +91,7 @@ jobs:
       contents: write
       pull-requests: read
       actions: read
-    uses: tars-cloud/actions/.github/workflows/rust-release-publish.yaml@v4
+    uses: tars-cloud/actions/.github/workflows/rust-release-publish.yaml@v5
     with:
       commit-sha: ${{ needs.candidate.outputs.commit-sha }}
       recovery: ${{ needs.candidate.outputs.recovery == 'true' }}
@@ -108,7 +108,7 @@ jobs:
       - candidate
       - publish
     if: needs.candidate.outputs.recovery == 'true'
-    uses: tars-cloud/actions/.github/workflows/rust-release-prepare.yaml@v4
+    uses: tars-cloud/actions/.github/workflows/rust-release-prepare.yaml@v5
     with:
       commit-sha: ${{ github.sha }}
     secrets:
