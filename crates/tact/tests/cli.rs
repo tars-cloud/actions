@@ -539,27 +539,26 @@ fn report_smoke_fixture_captures_failure_without_failing_the_step() {
     let scratch = root.join(".tars/scratch");
     fs::create_dir_all(&scratch).unwrap();
     let directory = tempfile::tempdir_in(scratch).unwrap();
-    for job in ["direct", "self-hosted"] {
-        let steps = workflow["jobs"][job]["steps"].as_array().unwrap();
-        let fixture = steps
-            .iter()
-            .find(|step| step["id"] == "create_report_fixture")
-            .unwrap();
-        let output = directory.path().join(job);
-        let result = Command::new("bash")
-            .args(["-euo", "pipefail", "-c", fixture["run"].as_str().unwrap()])
-            .env_clear()
-            .env("PATH", std::env::var_os("PATH").unwrap())
-            .env("GITHUB_OUTPUT", &output)
-            .output()
-            .unwrap();
-        assert!(
-            result.status.success(),
-            "{job} emitted an expected failure as a step failure"
-        );
-        assert_eq!(fs::read_to_string(output).unwrap(), "result=failure\n");
-        assert!(result.stdout.is_empty() && result.stderr.is_empty());
-    }
+    let job = "direct";
+    let steps = workflow["jobs"][job]["steps"].as_array().unwrap();
+    let fixture = steps
+        .iter()
+        .find(|step| step["id"] == "create_report_fixture")
+        .unwrap();
+    let output = directory.path().join(job);
+    let result = Command::new("bash")
+        .args(["-euo", "pipefail", "-c", fixture["run"].as_str().unwrap()])
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap())
+        .env("GITHUB_OUTPUT", &output)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{job} emitted an expected failure as a step failure"
+    );
+    assert_eq!(fs::read_to_string(output).unwrap(), "result=failure\n");
+    assert!(result.stdout.is_empty() && result.stderr.is_empty());
 }
 
 #[test]

@@ -10,7 +10,7 @@ Unsupported operating systems and architectures fail before cleanup.
 ---
 - id: free_disk_space
   name: Free Disk Space
-  uses: tars-cloud/actions/composite/free-disk-space@v4
+  uses: tars-cloud/actions/composite/free-disk-space@v5
   with:
     android: "true"
     dotnet: "true"

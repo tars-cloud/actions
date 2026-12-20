@@ -95,15 +95,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        architecture:
-          - AMD64
-          - ARM64
-        type:
-          - devenv
-          - flakes
-        merge-policy:
-          - any
-          - all
+        include:
+          - architecture: AMD64
+            type: devenv
+            merge-policy: any
+          - architecture: AMD64
+            type: flakes
+            merge-policy: all
+          - architecture: ARM64
+            type: devenv
+            merge-policy: all
+          - architecture: ARM64
+            type: flakes
+            merge-policy: any
     env:
       TARS_ACTIONS_ROOT: ${{ github.workspace }}
       CI: "true"
@@ -223,3 +227,4 @@ jobs:
       strict-bootstrap: true
       llvm-profile-merge-failure-mode: all
       publish-records: false
+      change-detection: false

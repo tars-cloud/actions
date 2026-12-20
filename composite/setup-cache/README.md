@@ -10,7 +10,7 @@ revision, but never installs devenv, enters a project shell or runs package mana
 ---
 - id: setup_cache
   name: Set Up Language Caches
-  uses: tars-cloud/actions/composite/setup-cache@v4
+  uses: tars-cloud/actions/composite/setup-cache@v5
   with:
     s3-endpoint: ${{ vars.TARS_CLOUD_S3_ENDPOINT }}
     s3-bucket: ${{ vars.TARS_CLOUD_S3_BUCKET }}
@@ -71,7 +71,7 @@ an excluded directory name or a subtree glob such as `examples/**` to add exclus
 ---
 - id: setup_cache
   name: Set Up Language Caches
-  uses: tars-cloud/actions/composite/setup-cache@v4
+  uses: tars-cloud/actions/composite/setup-cache@v5
   with:
     tools: cargo,python,bun,trivy
     python-manager: uv
@@ -116,7 +116,7 @@ Trivy keys rotate daily in UTC, with compatible fallback; normal Trivy database 
 ---
 - id: setup_cache
   name: Set Up Language Caches
-  uses: tars-cloud/actions/composite/setup-cache@v4
+  uses: tars-cloud/actions/composite/setup-cache@v5
   with:
     tools: cargo,python,bun,trivy
     python-manager: uv

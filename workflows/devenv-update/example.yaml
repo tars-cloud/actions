@@ -16,7 +16,7 @@ jobs:
   # -------------------------------------------------
   update:
     name: Update Devenv Dependencies
-    uses: tars-cloud/actions/.github/workflows/devenv-update.yaml@v4
+    uses: tars-cloud/actions/.github/workflows/devenv-update.yaml@v5
     secrets:
       client-id: ${{ secrets.CI_APP_CLIENT_ID }}
       app-private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}

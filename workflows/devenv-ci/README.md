@@ -17,6 +17,8 @@ Setup and infrastructure failures also fail.
 - `secretspec-profile`: optional profile selection before evaluation and commands.
 - `cache-tools` and `cache-exclude`: cache discovery selection and exclusions.
 - `cargo-target`, `cargo-build-target`, `cargo-build-variant` and `cargo-environment-key`: optional compiled-cache settings.
+- `change-detection`: default `false`; opt in to skip CI on `pull_request`, `merge_group` and `push` when only documentation or excluded paths changed (always bypassed on `schedule` and `workflow_dispatch`).
+- `include-paths` and `exclude-paths`: optional newline-separated path globs overriding change detection (`include-paths` takes precedence).
 - `result`: aggregate SDK cleanup, setup, lint and test result.
 
 Caller commands are executable Bash source and are passed through environment variables.

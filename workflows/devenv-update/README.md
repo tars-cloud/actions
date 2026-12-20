@@ -6,7 +6,7 @@ Update a project environment lockfile, validate the updated environment, and mai
 The caller owns the schedule, manual trigger, concurrency and review policy.
 The workflow composes setup-devenv and run-devenv at the caller-selected revision.
 
-The example targets the `v4` release alias.
+The example targets the `v5` release alias.
 For production, pin a published release's full commit SHA with a matching version comment.
 
 ## Behaviour

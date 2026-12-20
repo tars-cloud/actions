@@ -8,7 +8,7 @@ The workflow composes setup-devenv, run-devenv and report-status at the selected
 The default `type: runner` preserves runner-hosted builds and supports macOS/Swift.
 Projects with `clean.enabled` must retain the [CodeQL environment variables](../../docs/clean-environments.md).
 
-The example targets the `v4` release alias.
+The example targets the `v5` release alias.
 For production, pin a published release SHA with a matching version comment.
 The caller owns events, branch filters, concurrency and token permissions.
 Scope `concurrency.cancel-in-progress` to `${{ github.event_name == 'pull_request' }}` when the caller shares a concurrency group with default-branch pushes or scheduled scans.
@@ -55,6 +55,9 @@ See [CodeQL build requirements](https://docs.github.com/en/code-security/referen
 - `upload-sarif`: default `true`; `false` still analyzes but does not upload.
 - `publish-status`: default `false`; additionally publish an aggregate commit status using `gh` when the caller grants `statuses: write`.
 - `status-context`: optional commit status name, default `CodeQL Status`.
+- `change-detection`: default `true`; skip unchanged languages on `pull_request`, `merge_group` and `push` using built-in language file patterns (always bypassed on `schedule` and `workflow_dispatch`).
+- `include-paths`: optional newline-separated path globs that always trigger CodeQL analysis.
+- `exclude-paths`: optional newline-separated path globs ignored during change detection (`include-paths` takes precedence).
 
 Each advanced matrix row requires `language` and may override `build-mode`, `runner`, `type`, `setup-command` and `build-command`.
 `runner` is a JSON string, array or group/labels object, not a JSON-encoded string inside the row.

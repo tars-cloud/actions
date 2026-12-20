@@ -28,7 +28,7 @@ jobs:
     steps:
       - id: "cleanup"
         name: "Remove Unused Hosted SDKs"
-        uses: "tars-cloud/actions/composite/free-disk-space@v4"
+        uses: "tars-cloud/actions/composite/free-disk-space@v5"
         with:
           debug: false
           android: "true"

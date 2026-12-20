@@ -133,6 +133,18 @@ on:
         description: Optional aggregate commit status context.
         type: string
         default: CodeQL Status
+      change-detection:
+        description: Skip unchanged languages on PR, merge_group and push; bypassed on schedule and workflow_dispatch.
+        type: boolean
+        default: true
+      include-paths:
+        description: Additional newline-separated path globs that always trigger CodeQL analysis.
+        type: string
+        default: ""
+      exclude-paths:
+        description: Additional newline-separated path globs ignored during CodeQL change detection.
+        type: string
+        default: ""
     secrets:
       TARS_CLOUD_S3_ACCESS_KEY:
         required: false
@@ -193,25 +205,12 @@ jobs:
             *) echo '::error::runner-architecture must be AMD64 or ARM64.'; exit 1 ;;
           esac
 
-      - id: free_disk_space
-        name: Free Disk Space
-        if: >-
-          runner.os == 'Linux' && (inputs.cleanup-android || inputs.cleanup-dotnet || inputs.cleanup-haskell ||
-          inputs.cleanup-boost || inputs.cleanup-swift)
-        uses: $/composite/free-disk-space
-        with:
-          debug: ${{ inputs.debug }}
-          android: ${{ inputs.cleanup-android }}
-          dotnet: ${{ inputs.cleanup-dotnet }}
-          haskell: ${{ inputs.cleanup-haskell }}
-          boost: ${{ inputs.cleanup-boost }}
-          swift: ${{ inputs.cleanup-swift }}
-
       - id: checkout
         name: Check Out the Repository
         uses: $/composite/setup-project/scripts/checkout
         with:
           ref: ${{ inputs.source-ref }}
+          fetch-depth: ${{ inputs.change-detection && '2' || '1' }}
           submodules: ${{ inputs.submodules && 'recursive' || 'false' }}
           lfs: ${{ inputs.lfs }}
           secretspec-profile: ${{ inputs.secretspec-profile }}
@@ -226,9 +225,11 @@ jobs:
         env:
           LANGUAGE: ${{ matrix.language }}
           BUILD_MODE: ${{ matrix.build-mode }}
+          SETUP_COMMAND: ${{ matrix.setup-command || inputs.setup-command }}
           BUILD_COMMAND: ${{ matrix.build-command || inputs.build-command }}
           CONFIG_FILE: ${{ inputs.config-file }}
           ENVIRONMENT_TYPE: ${{ matrix.type || inputs.type }}
+          PROJECT_DIRECTORY: ${{ inputs.working-directory }}
         run: |
           case "$RUNNER_OS" in
             Linux|macOS) ;;
@@ -282,11 +283,172 @@ jobs:
               exit 1
             fi
           fi
-          printf 'mode=%s\nconfig=%s\n' "$mode" "$config" >> "$GITHUB_OUTPUT"
+          effective_type=$ENVIRONMENT_TYPE
+          if [[ $LANGUAGE == actions && $ENVIRONMENT_TYPE != runner && -z ${SETUP_COMMAND:-} && -z ${BUILD_COMMAND:-} ]]; then
+            effective_type=runner
+          fi
+          cache_tools=none
+          if [[ $effective_type != runner ]]; then
+            case "$LANGUAGE" in
+              rust) cache_tools=cargo ;;
+              python) cache_tools=python ;;
+              javascript-typescript)
+                project_dir=${PROJECT_DIRECTORY:-.}
+                if [[ -f "$project_dir/bun.lock" || -f "$project_dir/bun.lockb" ]]; then
+                  cache_tools=bun
+                fi
+                ;;
+            esac
+          fi
+          printf 'mode=%s\nconfig=%s\neffective-type=%s\ncache-tools=%s\n' \
+            "$mode" "$config" "$effective_type" "$cache_tools" >> "$GITHUB_OUTPUT"
+
+      - id: detect_changes
+        name: Detect Language-Relevant Changes
+        env:
+          CHANGE_DETECTION: ${{ inputs.change-detection }}
+          SOURCE_REF: ${{ inputs.source-ref }}
+          LANGUAGE: ${{ matrix.language }}
+          ENVIRONMENT_TYPE: ${{ steps.configuration.outputs.effective-type }}
+          CONFIG_FILE: ${{ steps.configuration.outputs.config }}
+          INCLUDE_PATHS: ${{ inputs.include-paths }}
+          EXCLUDE_PATHS: ${{ inputs.exclude-paths }}
+          EVENT_BEFORE: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
+        run: |
+          if [[ $CHANGE_DETECTION != true || -n ${SOURCE_REF:-} || \
+            $GITHUB_EVENT_NAME == schedule || $GITHUB_EVENT_NAME == workflow_dispatch ]]; then
+            printf 'should-run=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          base=''
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              if git rev-parse --verify --quiet HEAD^2 >/dev/null 2>&1; then
+                base=$(git rev-parse HEAD^1)
+              else
+                base=${PR_BASE_SHA:-}
+              fi
+              ;;
+            merge_group) base=${MERGE_GROUP_BASE_SHA:-} ;;
+            push)
+              if [[ -n ${EVENT_BEFORE:-} && ! $EVENT_BEFORE =~ ^0+$ ]]; then
+                base=$EVENT_BEFORE
+              elif git rev-parse --verify --quiet HEAD~1 >/dev/null 2>&1; then
+                base=$(git rev-parse HEAD~1)
+              fi
+              ;;
+            *)
+              printf 'should-run=true\n' >> "$GITHUB_OUTPUT"
+              exit 0
+              ;;
+          esac
+          if [[ -z $base ]]; then
+            printf 'should-run=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git cat-file -e "${base}^{commit}" >/dev/null 2>&1; then
+            git fetch --no-tags --depth=1 origin "$base" >/dev/null 2>&1 || true
+          fi
+          if ! git cat-file -e "${base}^{commit}" >/dev/null 2>&1; then
+            printf 'should-run=true\n' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          glob_to_regex() {
+            local pattern=$1 out='' i=0 len=${#1} ch
+            while ((i < len)); do
+              if [[ ${pattern:i:3} == '**/' ]]; then
+                out+='(.*/)?'; ((i += 3))
+              elif [[ ${pattern:i:3} == '/**' ]]; then
+                out+='(/.*)?'; ((i += 3))
+              elif [[ ${pattern:i:2} == '**' ]]; then
+                out+='.*'; ((i += 2))
+              else
+                ch=${pattern:i:1}
+                case "$ch" in
+                  '*') out+='[^/]*' ;;
+                  '?') out+='[^/]' ;;
+                  '.'|'+'|'('|')'|'['|']'|'{'|'}'|'^'|'$'|'|'|"\\") out+="\\$ch" ;;
+                  *) out+="$ch" ;;
+                esac
+                ((i += 1))
+              fi
+            done
+            printf '%s' "$out"
+          }
+          matches_list() {
+            local path=$1 list=$2 line regex base_name=${1##*/}
+            while IFS= read -r line; do
+              line=${line%$'\r'}
+              [[ -n $line ]] || continue
+              regex=$(glob_to_regex "$line")
+              if [[ $path =~ ^${regex}$ ]] || [[ $line != */* && $base_name =~ ^${regex}$ ]]; then
+                return 0
+              fi
+            done <<< "$list"
+            return 1
+          }
+          language_patterns() {
+            case "$1" in
+              actions) printf '%s\n' '.github/workflows/**' '**/action.yaml' '**/action.yml' ;;
+              rust) printf '%s\n' '**/*.rs' '**/Cargo.toml' '**/Cargo.lock' '**/rust-toolchain' '**/rust-toolchain.toml' '**/.cargo/**' ;;
+              javascript-typescript) printf '%s\n' '**/*.js' '**/*.jsx' '**/*.mjs' '**/*.cjs' '**/*.ts' '**/*.tsx' '**/*.mts' '**/*.cts' '**/package.json' '**/package-lock.json' '**/pnpm-lock.yaml' '**/yarn.lock' '**/bun.lock' '**/bun.lockb' '**/tsconfig*.json' ;;
+              python) printf '%s\n' '**/*.py' '**/*.pyi' '**/pyproject.toml' '**/uv.lock' '**/requirements*.txt' '**/setup.py' '**/setup.cfg' '**/Pipfile*' '**/poetry.lock' ;;
+              go) printf '%s\n' '**/*.go' '**/go.mod' '**/go.sum' '**/go.work*' ;;
+              java-kotlin) printf '%s\n' '**/*.java' '**/*.kt' '**/*.kts' '**/pom.xml' '**/*.gradle*' ;;
+              c-cpp) printf '%s\n' '**/*.c' '**/*.cc' '**/*.cpp' '**/*.cxx' '**/*.h' '**/*.hh' '**/*.hpp' '**/*.hxx' '**/CMakeLists.txt' '**/Makefile' '**/*.cmake' '**/meson.build' ;;
+              csharp) printf '%s\n' '**/*.cs' '**/*.csproj' '**/*.sln' '**/Directory.Build.*' '**/packages.lock.json' ;;
+              ruby) printf '%s\n' '**/*.rb' '**/*.erb' '**/*.gemspec' '**/Gemfile' '**/Gemfile.lock' ;;
+              swift) printf '%s\n' '**/*.swift' '**/Package.swift' '**/Package.resolved' ;;
+            esac
+          }
+          default_patterns=$(language_patterns "$LANGUAGE")
+          default_patterns+=$'\n.github/codeql-config.yml\n.github/codeql-config.yaml'
+          if [[ -n ${CONFIG_FILE:-} ]]; then default_patterns+=$'\n'"$CONFIG_FILE"; fi
+          if [[ $ENVIRONMENT_TYPE != runner ]]; then
+            default_patterns+=$'\n**/devenv.nix\n**/devenv.yaml\n**/devenv.lock\n**/flake.nix\n**/flake.lock'
+          fi
+          should_run=false
+          mapfile -d '' -t changed_files < <(git diff --name-only -z "$base" HEAD)
+          for file in "${changed_files[@]}"; do
+            [[ -n $file ]] || continue
+            if [[ -n ${INCLUDE_PATHS:-} ]] && matches_list "$file" "$INCLUDE_PATHS"; then
+              should_run=true
+              break
+            fi
+            if [[ -n ${EXCLUDE_PATHS:-} ]] && matches_list "$file" "$EXCLUDE_PATHS"; then
+              continue
+            fi
+            if matches_list "$file" "$default_patterns"; then
+              should_run=true
+              break
+            fi
+          done
+          printf 'should-run=%s\n' "$should_run" >> "$GITHUB_OUTPUT"
+          if [[ $should_run == false ]]; then
+            printf '::notice::Skipping CodeQL (%s): no relevant files changed.\n' "$LANGUAGE"
+            printf 'Skipped CodeQL (%s): no relevant files changed.\n' "$LANGUAGE" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - id: free_disk_space
+        name: Free Disk Space
+        if: >-
+          steps.detect_changes.outputs.should-run == 'true' && runner.os == 'Linux' && (inputs.cleanup-android ||
+          inputs.cleanup-dotnet || inputs.cleanup-haskell || inputs.cleanup-boost || inputs.cleanup-swift)
+        uses: $/composite/free-disk-space
+        with:
+          debug: ${{ inputs.debug }}
+          android: ${{ inputs.cleanup-android }}
+          dotnet: ${{ inputs.cleanup-dotnet }}
+          haskell: ${{ inputs.cleanup-haskell }}
+          boost: ${{ inputs.cleanup-boost }}
+          swift: ${{ inputs.cleanup-swift }}
 
       - id: capture_host_tools
         name: Capture Native CodeQL Platform Tools
-        if: (matrix.type || inputs.type) != 'runner'
+        if: >-
+          steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outputs.effective-type != 'runner'
         run: |
           native_uname="$(command -v uname)"
           bridge="$RUNNER_TEMP/tars-codeql-host-tools"
@@ -295,7 +457,9 @@ jobs:
 
       - id: restore_cache
         name: Restore Tool Caches
-        if: (matrix.type || inputs.type) != 'runner'
+        if: >-
+          steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outputs.effective-type != 'runner' &&
+          steps.configuration.outputs.cache-tools != 'none'
         uses: $/composite/setup-cache
         with:
           debug: ${{ inputs.debug }}
@@ -303,7 +467,7 @@ jobs:
           system: ${{ inputs.system || (inputs.runner-architecture == 'ARM64' && 'aarch64-linux') || '' }}
           working-directory: ${{ inputs.working-directory }}
           flake-shell: ${{ inputs.flake-shell }}
-          tools: auto
+          tools: ${{ steps.configuration.outputs.cache-tools }}
           s3-endpoint: ${{ steps.checkout.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_ENDPOINT || '' }}
           s3-bucket: ${{ steps.checkout.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_BUCKET || '' }}
           s3-region: ${{ steps.checkout.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_REGION || '' }}
@@ -314,7 +478,8 @@ jobs:
 
       - id: devenv
         name: Prepare the Consumer Environment
-        if: (matrix.type || inputs.type) != 'runner'
+        if: >-
+          steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outputs.effective-type != 'runner'
         uses: $/composite/setup-devenv
         with:
           debug: ${{ inputs.debug }}
@@ -329,7 +494,8 @@ jobs:
 
       - id: setup
         name: Prepare Consumer Build Dependencies
-        if: (matrix.type || inputs.type) == 'runner'
+        if: >-
+          steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outputs.effective-type == 'runner'
         working-directory: ${{ inputs.working-directory }}
         env:
           SETUP_COMMAND: ${{ matrix.setup-command || inputs.setup-command }}
@@ -340,7 +506,9 @@ jobs:
 
       - id: setup_environment
         name: Prepare Build Dependencies in the Consumer Environment
-        if: (matrix.type || inputs.type) != 'runner' && (matrix.setup-command || inputs.setup-command) != ''
+        if: >-
+          steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outputs.effective-type != 'runner' &&
+          (matrix.setup-command || inputs.setup-command) != ''
         uses: $/composite/run-devenv
         env:
           SETUP_COMMAND: ${{ matrix.setup-command || inputs.setup-command }}
@@ -356,7 +524,8 @@ jobs:
 
       - id: environment_boundary
         name: Mark the Runner Tool Boundary
-        if: (matrix.type || inputs.type) != 'runner'
+        if: >-
+          steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outputs.effective-type != 'runner'
         run: |
           boundary="$RUNNER_TEMP/tars-codeql-path-boundary"
           printf '%s\n' "$boundary" >> "$GITHUB_PATH"
@@ -364,7 +533,8 @@ jobs:
 
       - id: environment
         name: Expose Consumer Toolchains to CodeQL Actions
-        if: (matrix.type || inputs.type) != 'runner'
+        if: >-
+          steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outputs.effective-type != 'runner'
         uses: $/composite/run-devenv
         env:
           CODEQL_EXPORT_VARIABLES: ${{ inputs.export-variables }}
@@ -463,9 +633,9 @@ jobs:
 
       - id: toolchain
         name: Validate Rust Analysis Prerequisites
-        if: matrix.language == 'rust'
+        if: steps.detect_changes.outputs.should-run == 'true' && matrix.language == 'rust'
         env:
-          ENVIRONMENT_TYPE: ${{ matrix.type || inputs.type }}
+          ENVIRONMENT_TYPE: ${{ steps.configuration.outputs.effective-type }}
         run: |
           for tool in cargo rustc; do
             if ! command -v "$tool" >/dev/null 2>&1; then
@@ -480,6 +650,7 @@ jobs:
 
       - id: init
         name: Initialize CodeQL
+        if: steps.detect_changes.outputs.should-run == 'true'
         uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           languages: ${{ matrix.language }}
@@ -488,12 +659,14 @@ jobs:
 
       - id: autobuild
         name: Build the Consumer with CodeQL
-        if: steps.configuration.outputs.mode == 'autobuild'
+        if: steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outputs.mode == 'autobuild'
         uses: github/codeql-action/autobuild@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
 
       - id: build
         name: Run the Consumer's Manual Build
-        if: steps.configuration.outputs.mode == 'manual' && (matrix.type || inputs.type) == 'runner'
+        if: >-
+          steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outputs.mode == 'manual' &&
+          steps.configuration.outputs.effective-type == 'runner'
         working-directory: ${{ inputs.working-directory }}
         env:
           BUILD_COMMAND: ${{ matrix.build-command || inputs.build-command }}
@@ -501,7 +674,9 @@ jobs:
 
       - id: build_environment
         name: Build in the Consumer Environment
-        if: steps.configuration.outputs.mode == 'manual' && (matrix.type || inputs.type) != 'runner'
+        if: >-
+          steps.detect_changes.outputs.should-run == 'true' && steps.configuration.outputs.mode == 'manual' &&
+          steps.configuration.outputs.effective-type != 'runner'
         uses: $/composite/run-devenv
         env:
           BUILD_COMMAND: ${{ matrix.build-command || inputs.build-command }}
@@ -517,6 +692,7 @@ jobs:
 
       - id: analyze
         name: Analyze the Consumer Repository
+        if: steps.detect_changes.outputs.should-run == 'true'
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: /language:${{ matrix.language }}

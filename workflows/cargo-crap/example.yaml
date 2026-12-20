@@ -30,7 +30,7 @@ jobs:
   # -------------------------------------------------
   cargo-crap:
     name: Cargo CRAP
-    uses: tars-cloud/actions/.github/workflows/cargo-crap.yaml@v4
+    uses: tars-cloud/actions/.github/workflows/cargo-crap.yaml@v5
     secrets:
       TARS_CLOUD_S3_ACCESS_KEY: ${{ secrets.TARS_CLOUD_S3_ACCESS_KEY }}
       TARS_CLOUD_S3_SECRET_ACCESS_KEY: ${{ secrets.TARS_CLOUD_S3_SECRET_ACCESS_KEY }}

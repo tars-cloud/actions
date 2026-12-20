@@ -1684,6 +1684,11 @@ fn main() -> Result<()> {
         ensure!(args.len() == 2, "validate-smoke requires one report path");
         return validate(&read_json(Path::new(&args[1]))?, false);
     }
+    if args.first().is_some_and(|a| a == "normalize-lock") {
+        ensure!(args.len() == 2, "normalize-lock requires one lockfile path");
+        println!("{}", declaration_digest("Cargo.lock", Path::new(&args[1]))?);
+        return Ok(());
+    }
     ensure!(args.is_empty(), "unexpected analysis arguments");
     analyze()
 }

@@ -191,17 +191,17 @@ pub(super) fn run(root: &Path) -> Result<()> {
 
 fn repository_ci(root: &Path) -> Result<()> {
     let ci = load(root.join(".github/workflows/repository-ci.yaml"))?;
+    let warm_needs = &ci["jobs"]["cache-warm"]["needs"];
     ensure!(
-        ci["jobs"]["cache-warm"]["needs"] == "cache-cold",
+        warm_needs == "cache-cold"
+            || warm_needs
+                .as_array()
+                .is_some_and(|items| items.contains(&json!("cache-cold"))),
         "cold/warm lifecycle dependency"
     );
     ensure!(
         ci["jobs"]["flakes"]["strategy"]["matrix"]["shell"] == json!(["default", "named"]),
         "flake shell matrix"
-    );
-    ensure!(
-        ci["jobs"]["s3-cache-warm"]["needs"] == "s3-cache-cold",
-        "S3 post-save must finish before warm restoration"
     );
     for (name, job) in ci["jobs"].as_object().context("CI jobs")? {
         if name == "devenv-ci" {
@@ -220,21 +220,13 @@ fn repository_ci(root: &Path) -> Result<()> {
                     && job["permissions"]["security-events"] == "write",
                 "reusable security workflows must run within the main CI gate"
             );
-        } else if name == "self-hosted" || name.starts_with("s3-cache-") {
+        } else if name == "classify" || name == "fast-check" {
             ensure!(
                 job["runs-on"]
                     .as_str()
                     .is_some_and(|value| value.contains("vars.TARS_CLOUD_RUNNER_TYPE")
                         && value.contains("vars.TARS_CLOUD_RUNNER_AMD64")),
-                "persistent runner selection must honor the organisation policy"
-            );
-            ensure!(
-                !job["steps"]
-                    .as_array()
-                    .context("steps")?
-                    .iter()
-                    .any(|s| s["uses"] == "./composite/free-disk-space"),
-                "persistent runner cleanup"
+                "AMD64 repository helper jobs must honor the organisation policy: {name}"
             );
         } else {
             ensure!(
