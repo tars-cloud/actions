@@ -3938,10 +3938,10 @@
       ]
     },
     {
-      "coverage": 80.3921568627451,
-      "crap": 19.178649237472765,
+      "coverage": 83.1081081081081,
+      "crap": 24.332814690146687,
       "crate": "tact",
-      "cyclomatic": 17.0,
+      "cyclomatic": 22.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "contracts",
       "line": 9,
@@ -4015,16 +4015,36 @@
           "start": 116
         },
         {
-          "end": 122,
-          "start": 122
+          "end": 125,
+          "start": 125
         },
         {
-          "end": 126,
-          "start": 126
+          "end": 138,
+          "start": 138
         },
         {
-          "end": 132,
-          "start": 132
+          "end": 145,
+          "start": 145
+        },
+        {
+          "end": 149,
+          "start": 149
+        },
+        {
+          "end": 166,
+          "start": 166
+        },
+        {
+          "end": 171,
+          "start": 171
+        },
+        {
+          "end": 180,
+          "start": 180
+        },
+        {
+          "end": 185,
+          "start": 185
         }
       ]
     },
@@ -4035,11 +4055,11 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "git",
-      "line": 242,
+      "line": 295,
       "uncovered": [
         {
-          "end": 248,
-          "start": 248
+          "end": 301,
+          "start": 301
         }
       ]
     },
@@ -4050,7 +4070,7 @@
       "cyclomatic": 22.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "mutate_repository",
-      "line": 364
+      "line": 417
     },
     {
       "coverage": 100.0,
@@ -4059,7 +4079,7 @@
       "cyclomatic": 11.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "prepare_repository",
-      "line": 345
+      "line": 398
     },
     {
       "coverage": 92.5925925925926,
@@ -4068,31 +4088,31 @@
       "cyclomatic": 19.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "repositories",
-      "line": 253,
+      "line": 306,
       "uncovered": [
         {
-          "end": 293,
-          "start": 293
+          "end": 346,
+          "start": 346
         },
         {
-          "end": 299,
-          "start": 299
+          "end": 352,
+          "start": 352
         },
         {
-          "end": 307,
-          "start": 307
+          "end": 360,
+          "start": 360
         },
         {
-          "end": 316,
-          "start": 316
+          "end": 369,
+          "start": 369
         },
         {
-          "end": 327,
-          "start": 327
+          "end": 380,
+          "start": 380
         },
         {
-          "end": 337,
-          "start": 337
+          "end": 390,
+          "start": 390
         }
       ]
     },
@@ -4103,11 +4123,11 @@
       "cyclomatic": 20.0,
       "file": "crates/tact/src/checks/devenv_update.rs",
       "function": "run",
-      "line": 137,
+      "line": 190,
       "uncovered": [
         {
-          "end": 200,
-          "start": 200
+          "end": 253,
+          "start": 253
         }
       ]
     },
@@ -5943,7 +5963,7 @@
       "cyclomatic": 13.0,
       "file": "crates/tact/src/ci.rs",
       "function": "cache_proof",
-      "line": 164
+      "line": 256
     },
     {
       "coverage": 100.0,
@@ -5952,7 +5972,7 @@
       "cyclomatic": 2.0,
       "file": "crates/tact/src/ci.rs",
       "function": "consumer_action",
-      "line": 240
+      "line": 332
     },
     {
       "coverage": 100.0,
@@ -5961,7 +5981,7 @@
       "cyclomatic": 2.0,
       "file": "crates/tact/src/ci.rs",
       "function": "current_utc_date",
-      "line": 123
+      "line": 215
     },
     {
       "coverage": 100.0,
@@ -5970,7 +5990,49 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/ci.rs",
       "function": "env",
+      "line": 132
+    },
+    {
+      "coverage": 97.67441860465115,
+      "crap": 14.002465191744124,
+      "crate": "tact",
+      "cyclomatic": 14.0,
+      "file": "crates/tact/src/ci.rs",
+      "function": "github_api",
+      "line": 52,
+      "uncovered": [
+        {
+          "end": 96,
+          "start": 96
+        }
+      ]
+    },
+    {
+      "coverage": 100.0,
+      "crap": 1.0,
+      "crate": "tact",
+      "cyclomatic": 1.0,
+      "file": "crates/tact/src/ci.rs",
+      "function": "github_api_retry_delay_ms",
+      "line": 45
+    },
+    {
+      "coverage": 100.0,
+      "crap": 2.0,
+      "crate": "tact",
+      "cyclomatic": 2.0,
+      "file": "crates/tact/src/ci.rs",
+      "function": "is_missing_ref_error",
       "line": 40
+    },
+    {
+      "coverage": 100.0,
+      "crap": 1.0,
+      "crate": "tact",
+      "cyclomatic": 1.0,
+      "file": "crates/tact/src/ci.rs",
+      "function": "is_transient_github_error",
+      "line": 13
     },
     {
       "coverage": 89.65517241379311,
@@ -5979,19 +6041,19 @@
       "cyclomatic": 13.0,
       "file": "crates/tact/src/ci.rs",
       "function": "prepare_cache",
-      "line": 76,
+      "line": 168,
       "uncovered": [
         {
-          "end": 81,
-          "start": 81
+          "end": 173,
+          "start": 173
         },
         {
-          "end": 86,
-          "start": 86
+          "end": 178,
+          "start": 178
         },
         {
-          "end": 105,
-          "start": 105
+          "end": 197,
+          "start": 197
         }
       ]
     },
@@ -6002,11 +6064,11 @@
       "cyclomatic": 7.0,
       "file": "crates/tact/src/ci.rs",
       "function": "prepare_consumer",
-      "line": 61,
+      "line": 153,
       "uncovered": [
         {
-          "end": 72,
-          "start": 72
+          "end": 164,
+          "start": 164
         }
       ]
     },
@@ -6017,7 +6079,7 @@
       "cyclomatic": 9.0,
       "file": "crates/tact/src/ci.rs",
       "function": "run",
-      "line": 44
+      "line": 136
     },
     {
       "coverage": 100.0,
@@ -6026,7 +6088,7 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/ci.rs",
       "function": "trivy_rolled_over",
-      "line": 153
+      "line": 245
     },
     {
       "coverage": 100.0,
@@ -6035,7 +6097,7 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/ci.rs",
       "function": "trivy_rolled_over_on",
-      "line": 139
+      "line": 231
     },
     {
       "coverage": 100.0,
@@ -6044,7 +6106,7 @@
       "cyclomatic": 2.0,
       "file": "crates/tact/src/ci.rs",
       "function": "utc_date_from_unix_secs",
-      "line": 109
+      "line": 201
     },
     {
       "coverage": 100.0,
@@ -6053,7 +6115,7 @@
       "cyclomatic": 4.0,
       "file": "crates/tact/src/ci.rs",
       "function": "valid_utc_date",
-      "line": 128
+      "line": 220
     },
     {
       "coverage": 100.0,
@@ -6062,75 +6124,73 @@
       "cyclomatic": 9.0,
       "file": "crates/tact/src/ci.rs",
       "function": "verify_hits",
-      "line": 208
+      "line": 300
     },
     {
-      "coverage": 92.85714285714286,
-      "crap": 10.036443148688047,
+      "coverage": 100.0,
+      "crap": 1.0,
       "crate": "tact",
-      "cyclomatic": 10.0,
+      "cyclomatic": 1.0,
       "file": "crates/tact/src/ci_crap.rs",
       "function": "api",
-      "line": 11,
-      "uncovered": [
-        {
-          "end": 34,
-          "start": 33
-        }
-      ]
+      "line": 6
     },
     {
-      "coverage": 92.45283018867924,
-      "crap": 15.096724141405321,
+      "coverage": 91.81286549707602,
+      "crap": 20.219510736646914,
       "crate": "tact",
-      "cyclomatic": 15.0,
+      "cyclomatic": 20.0,
       "file": "crates/tact/src/ci_crap.rs",
       "function": "run",
-      "line": 63,
+      "line": 30,
       "uncovered": [
         {
+          "end": 101,
+          "start": 100
+        },
+        {
+          "end": 105,
+          "start": 105
+        },
+        {
+          "end": 121,
+          "start": 121
+        },
+        {
           "end": 134,
-          "start": 133
+          "start": 134
         },
         {
-          "end": 138,
-          "start": 138
+          "end": 142,
+          "start": 142
         },
         {
-          "end": 154,
-          "start": 154
+          "end": 147,
+          "start": 147
         },
         {
-          "end": 167,
-          "start": 167
-        },
-        {
-          "end": 175,
-          "start": 175
+          "end": 169,
+          "start": 169
         },
         {
           "end": 180,
           "start": 180
         },
         {
-          "end": 202,
-          "start": 202
+          "end": 187,
+          "start": 187
         },
         {
-          "end": 213,
-          "start": 213
+          "end": 199,
+          "start": 199
         },
         {
-          "end": 220,
-          "start": 220
+          "end": 206,
+          "start": 206
         },
         {
-          "end": 232,
-          "start": 232
-        },
-        {
-          "end": 239,
-          "start": 239
+          "end": 230,
+          "start": 228
         }
       ]
     },
@@ -6141,11 +6201,11 @@
       "cyclomatic": 3.0,
       "file": "crates/tact/src/ci_crap.rs",
       "function": "tree_files",
-      "line": 43,
+      "line": 10,
       "uncovered": [
         {
-          "end": 52,
-          "start": 52
+          "end": 19,
+          "start": 19
         }
       ]
     },
@@ -6156,22 +6216,36 @@
       "cyclomatic": 9.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "Lifecycle::advance",
-      "line": 170,
+      "line": 217,
       "uncovered": [
         {
-          "end": 198,
-          "start": 198
+          "end": 245,
+          "start": 245
         }
       ]
     },
     {
-      "coverage": 100.0,
-      "crap": 11.0,
+      "coverage": 91.30434782608695,
+      "crap": 16.16832415550259,
       "crate": "tact",
-      "cyclomatic": 11.0,
+      "cyclomatic": 16.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "Lifecycle::cleanup",
-      "line": 226
+      "line": 273,
+      "uncovered": [
+        {
+          "end": 287,
+          "start": 287
+        },
+        {
+          "end": 291,
+          "start": 291
+        },
+        {
+          "end": 308,
+          "start": 307
+        }
+      ]
     },
     {
       "coverage": 87.5,
@@ -6180,11 +6254,11 @@
       "cyclomatic": 3.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "Lifecycle::closed",
-      "line": 216,
+      "line": 263,
       "uncovered": [
         {
-          "end": 221,
-          "start": 221
+          "end": 268,
+          "start": 268
         }
       ]
     },
@@ -6195,7 +6269,7 @@
       "cyclomatic": 8.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "Lifecycle::managed_pr",
-      "line": 261
+      "line": 336
     },
     {
       "coverage": 97.91666666666666,
@@ -6204,11 +6278,11 @@
       "cyclomatic": 9.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "Lifecycle::prepare",
-      "line": 119,
+      "line": 166,
       "uncovered": [
         {
-          "end": 150,
-          "start": 150
+          "end": 197,
+          "start": 197
         }
       ]
     },
@@ -6219,7 +6293,7 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "Lifecycle::prs",
-      "line": 105
+      "line": 152
     },
     {
       "coverage": 100.0,
@@ -6228,39 +6302,20 @@
       "cyclomatic": 5.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "Lifecycle::reconcile",
-      "line": 316
+      "line": 422
     },
     {
-      "coverage": 85.71428571428571,
-      "crap": 7.142857142857143,
+      "coverage": 94.87179487179486,
+      "crap": 13.022792022792023,
       "crate": "tact",
-      "cyclomatic": 7.0,
+      "cyclomatic": 13.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "Lifecycle::verify",
-      "line": 292,
+      "line": 367,
       "uncovered": [
         {
-          "end": 306,
-          "start": 305
-        },
-        {
-          "end": 310,
-          "start": 310
-        }
-      ]
-    },
-    {
-      "coverage": 96.875,
-      "crap": 10.0030517578125,
-      "crate": "tact",
-      "cyclomatic": 10.0,
-      "file": "crates/tact/src/ci_updates.rs",
-      "function": "api",
-      "line": 12,
-      "uncovered": [
-        {
-          "end": 28,
-          "start": 28
+          "end": 408,
+          "start": 407
         }
       ]
     },
@@ -6271,31 +6326,64 @@
       "cyclomatic": 1.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "env",
-      "line": 8
+      "line": 14
     },
     {
-      "coverage": 96.0,
-      "crap": 16.016384,
+      "coverage": 100.0,
+      "crap": 1.0,
       "crate": "tact",
-      "cyclomatic": 16.0,
+      "cyclomatic": 1.0,
+      "file": "crates/tact/src/ci_updates.rs",
+      "function": "millis_env",
+      "line": 18
+    },
+    {
+      "coverage": 100.0,
+      "crap": 5.0,
+      "crate": "tact",
+      "cyclomatic": 5.0,
+      "file": "crates/tact/src/ci_updates.rs",
+      "function": "probe_state",
+      "line": 89
+    },
+    {
+      "coverage": 100.0,
+      "crap": 6.0,
+      "crate": "tact",
+      "cyclomatic": 6.0,
+      "file": "crates/tact/src/ci_updates.rs",
+      "function": "resolve_fixture_branches",
+      "line": 46
+    },
+    {
+      "coverage": 95.0,
+      "crap": 17.036125,
+      "crate": "tact",
+      "cyclomatic": 17.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "run",
-      "line": 69,
+      "line": 122,
       "uncovered": [
         {
-          "end": 91,
-          "start": 91
+          "end": 138,
+          "start": 138
         }
       ]
     },
     {
-      "coverage": 100.0,
-      "crap": 2.0,
+      "coverage": 87.5,
+      "crap": 4.03125,
       "crate": "tact",
-      "cyclomatic": 2.0,
+      "cyclomatic": 4.0,
       "file": "crates/tact/src/ci_updates.rs",
-      "function": "successful_probe",
-      "line": 58
+      "function": "valid_identity",
+      "line": 36,
+      "uncovered": [
+        {
+          "end": 38,
+          "start": 38
+        }
+      ]
     },
     {
       "coverage": 88.88888888888889,
@@ -6304,11 +6392,11 @@
       "cyclomatic": 2.0,
       "file": "crates/tact/src/ci_updates.rs",
       "function": "write_output",
-      "line": 48,
+      "line": 26,
       "uncovered": [
         {
-          "end": 54,
-          "start": 54
+          "end": 32,
+          "start": 32
         }
       ]
     },
