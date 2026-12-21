@@ -115,6 +115,29 @@ pub(super) fn contracts(root: &Path) -> Result<()> {
         probe["on"]["pull_request"]["branches"] == json!(["tact-update-base-[0-9]+-[0-9]+"]),
         "Devenv PR probe must match only numeric update fixture identities, excluding CRAP lifecycle branches"
     );
+    ensure!(
+        lifecycle["concurrency"]
+            == json!({
+                "group": "devenv-update-lifecycle-${{ github.repository }}",
+                "cancel-in-progress": false,
+                "queue": "max",
+            }),
+        "lifecycle test must serialize runs without cancelling in-flight cleanup"
+    );
+    let ignored_branches = lifecycle["on"]["push"]["branches-ignore"]
+        .as_array()
+        .context("lifecycle branches-ignore")?;
+    for pattern in [
+        "tact-update-base-*",
+        "tact-update-pr-*",
+        "tact-crap-records-*",
+        "dependabot/**",
+    ] {
+        ensure!(
+            ignored_branches.contains(&json!(pattern)),
+            "lifecycle push trigger must ignore {pattern}"
+        );
+    }
     for id in ["create", "repeat", "refresh", "close"] {
         let call = &lifecycle["jobs"][id];
         ensure!(
@@ -127,9 +150,39 @@ pub(super) fn contracts(root: &Path) -> Result<()> {
         );
         inputs(call, &workflow["on"]["workflow_call"])?;
     }
+    for (job_id, step_id) in [
+        ("advance", "verify"),
+        ("advance", "resolve"),
+        ("reconcile", "verify"),
+        ("reconcile", "resolve"),
+        ("cleanup", "verify"),
+        ("cleanup", "cleanup"),
+        ("cleanup", "clean_up_fixture_fallback"),
+    ] {
+        let env = &step(&lifecycle, job_id, step_id)?["env"];
+        ensure!(
+            env["TACT_FIXTURE_BASE"] == "${{ needs.prepare.outputs.base }}"
+                && env["TACT_FIXTURE_BRANCH"] == "${{ needs.prepare.outputs.branch }}",
+            "lifecycle {job_id}/{step_id} must forward prepare fixture branch outputs for re-run safety"
+        );
+    }
     ensure!(
         lifecycle["jobs"]["cleanup"]["if"] == "always() && needs.prepare.result != 'skipped'",
         "failed lifecycle runs must clean up"
+    );
+    let cleanup_steps = lifecycle["jobs"]["cleanup"]["steps"]
+        .as_array()
+        .context("cleanup steps")?;
+    let cleanup_pos = |id| cleanup_steps.iter().position(|s| s["id"] == id).unwrap();
+    ensure!(
+        cleanup_pos("token") < cleanup_pos("checkout")
+            && cleanup_pos("cleanup") < cleanup_pos("clean_up_fixture_fallback"),
+        "cleanup token must be minted before checkout/devenv and fallback cleanup must run after primary cleanup"
+    );
+    ensure!(
+        step(&lifecycle, "cleanup", "clean_up_fixture_fallback")?["if"]
+            == "always() && steps.token.outcome == 'success' && steps.cleanup.outcome != 'success'",
+        "fallback cleanup must run whenever primary cleanup did not succeed"
     );
     Ok(())
 }
