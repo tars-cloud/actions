@@ -35,7 +35,22 @@ case "$method:$path" in
     POST:*/git/commits) printf '{"sha":"commit"}' ;;
     GET:*/git/trees/tree1\?recursive=1) printf '{"truncated":false,"tree":[{"path":"baseline.json","type":"blob"},{"path":"crap-badge.json","type":"blob"}]}' ;;
     GET:*/git/trees/tree3\?recursive=1) printf '{"truncated":false,"tree":[{"path":"baseline.json","type":"blob"},{"path":"crap-badge.json","type":"blob"},{"path":"extra/baseline.json","type":"blob"},{"path":"extra/crap-badge.json","type":"blob"}]}' ;;
-    POST:*/git/refs|PATCH:*/git/refs/heads/*|DELETE:*/git/refs/heads/*) ;;
+    POST:*/git/refs|PATCH:*/git/refs/heads/*) ;;
+    DELETE:*/git/refs/heads/*)
+        if [[ -n ${DELETE_TRANSIENT_FAILS:-} ]]; then
+            d=0
+            [[ ! -f $FIXTURE_ROOT/delete-transient ]] || read -r d < "$FIXTURE_ROOT/delete-transient"
+            if (( d < DELETE_TRANSIENT_FAILS )); then
+                ((d += 1))
+                printf '%s\n' "$d" > "$FIXTURE_ROOT/delete-transient"
+                printf 'gh: HTTP 503\n' >&2
+                exit 1
+            fi
+        fi
+        if [[ ${FAIL_DELETE:-false} == true ]]; then
+            printf 'gh: HTTP 403\n' >&2
+            exit 1
+        fi ;;
     *) printf 'Unexpected API request: %s' "$*" >&2; exit 1 ;;
 esac
 "#;
@@ -99,7 +114,8 @@ esac
             .env("GITHUB_EVENT_PATH", root.join("event.json"))
             .env("GITHUB_EVENT_NAME", "push")
             .env("GITHUB_REF", "refs/heads/trunk")
-            .env("GITHUB_SHA", "a".repeat(40));
+            .env("GITHUB_SHA", "a".repeat(40))
+            .env("TACT_API_RETRY_DELAY_MS", "1");
         if let Some(profile) = std::env::var_os("LLVM_PROFILE_FILE") {
             command.env("LLVM_PROFILE_FILE", profile);
         }
@@ -179,4 +195,37 @@ fn lifecycle_rejects_untrusted_contexts_before_any_api_call() {
         );
     }
     assert!(!fixture.directory.path().join("calls").exists());
+}
+
+#[test]
+fn cleanup_retries_transient_delete_errors_and_surfaces_persistent_failures() {
+    let transient = Fixture::new();
+    success(
+        &transient
+            .command()
+            .env("DELETE_TRANSIENT_FAILS", "2")
+            .output()
+            .unwrap(),
+    );
+    let calls = fs::read_to_string(transient.directory.path().join("calls")).unwrap();
+    assert_eq!(
+        calls
+            .lines()
+            .filter(|line| line.contains("--method DELETE"))
+            .count(),
+        4
+    );
+
+    let persistent = Fixture::new();
+    let output = persistent
+        .command()
+        .env("FAIL_DELETE", "true")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("CRAP lifecycle cleanup failed"),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
 }
