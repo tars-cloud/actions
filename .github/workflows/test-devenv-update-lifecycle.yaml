@@ -5,8 +5,13 @@ on:
     branches-ignore:
       - tact-update-base-*
       - tact-update-pr-*
+      - tact-crap-records-*
+      - dependabot/**
     paths:
       - .github/workflows/devenv-update.yaml
+      - .github/workflows/test-devenv-update-lifecycle.yaml
+      - .github/workflows/test-devenv-update-probe.yaml
+      - crates/tact/src/ci.rs
       - crates/tact/src/ci_updates.rs
       - tests/fixtures/devenv-update/**
   workflow_dispatch:
@@ -20,6 +25,10 @@ permissions:
   contents: read
   pull-requests: read
   actions: read
+concurrency:
+  group: devenv-update-lifecycle-${{ github.repository }}
+  cancel-in-progress: false
+  queue: max
 env:
   CI: "true"
   SECRETSPEC_PROVIDER: env
@@ -126,6 +135,7 @@ jobs:
   advance:
     name: Verify Publication and Add Another Dependency
     needs:
+      - prepare
       - create
       - repeat
     runs-on:
@@ -166,6 +176,8 @@ jobs:
         env:
           TARS_DEVENV_LOGGING: ${{ (inputs.debug || runner.debug == '1') && '--verbose' || '--quiet' }}
           GH_TOKEN: ${{ github.token }}
+          TACT_FIXTURE_BASE: ${{ needs.prepare.outputs.base }}
+          TACT_FIXTURE_BRANCH: ${{ needs.prepare.outputs.branch }}
           CREATED_NUMBER: ${{ needs.create.outputs.pr-number }}
           REPEATED_NUMBER: ${{ needs.repeat.outputs.pr-number }}
           CREATED_OPERATION: ${{ needs.create.outputs.operation }}
@@ -194,6 +206,8 @@ jobs:
         env:
           TARS_DEVENV_LOGGING: ${{ (inputs.debug || runner.debug == '1') && '--verbose' || '--quiet' }}
           GH_TOKEN: ${{ steps.token.outputs.token }}
+          TACT_FIXTURE_BASE: ${{ needs.prepare.outputs.base }}
+          TACT_FIXTURE_BRANCH: ${{ needs.prepare.outputs.branch }}
         shell: >-
           bash --noprofile --norc -e -o pipefail -c "exec devenv --no-tui shell \"$TARS_DEVENV_LOGGING\" -- bash
           --noprofile --norc -e -o pipefail \"$@\"" tars-devenv {0}
@@ -223,6 +237,7 @@ jobs:
   reconcile:
     name: Verify Refresh and Resolve the Base
     needs:
+      - prepare
       - create
       - refresh
     runs-on:
@@ -263,6 +278,8 @@ jobs:
         env:
           TARS_DEVENV_LOGGING: ${{ (inputs.debug || runner.debug == '1') && '--verbose' || '--quiet' }}
           GH_TOKEN: ${{ github.token }}
+          TACT_FIXTURE_BASE: ${{ needs.prepare.outputs.base }}
+          TACT_FIXTURE_BRANCH: ${{ needs.prepare.outputs.branch }}
           CREATED_NUMBER: ${{ needs.create.outputs.pr-number }}
           UPDATED_NUMBER: ${{ needs.refresh.outputs.pr-number }}
           OPERATION: ${{ needs.refresh.outputs.operation }}
@@ -288,6 +305,8 @@ jobs:
         env:
           TARS_DEVENV_LOGGING: ${{ (inputs.debug || runner.debug == '1') && '--verbose' || '--quiet' }}
           GH_TOKEN: ${{ steps.token.outputs.token }}
+          TACT_FIXTURE_BASE: ${{ needs.prepare.outputs.base }}
+          TACT_FIXTURE_BRANCH: ${{ needs.prepare.outputs.branch }}
         shell: >-
           bash --noprofile --norc -e -o pipefail -c "exec devenv --no-tui shell \"$TARS_DEVENV_LOGGING\" -- bash
           --noprofile --norc -e -o pipefail \"$@\"" tars-devenv {0}
@@ -346,6 +365,15 @@ jobs:
             *) echo '::error::runner-architecture must be AMD64 or ARM64.'; exit 1 ;;
           esac
 
+      - id: token
+        name: Mint a Fixture Cleanup Token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.CI_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - id: checkout
         name: Check Out the Revision Under Test
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -358,21 +386,14 @@ jobs:
         with:
           debug: ${{ inputs.debug || false }}
 
-      - id: token
-        name: Mint a Fixture Cleanup Token
-        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
-        with:
-          client-id: ${{ secrets.CI_APP_CLIENT_ID }}
-          private-key: ${{ secrets.CI_APP_PRIVATE_KEY }}
-          permission-contents: write
-          permission-pull-requests: write
-
       - id: verify
         name: Verify Obsolete PR Closure
         if: needs.close.result == 'success'
         env:
           TARS_DEVENV_LOGGING: ${{ (inputs.debug || runner.debug == '1') && '--verbose' || '--quiet' }}
           GH_TOKEN: ${{ github.token }}
+          TACT_FIXTURE_BASE: ${{ needs.prepare.outputs.base }}
+          TACT_FIXTURE_BRANCH: ${{ needs.prepare.outputs.branch }}
           OPERATION: ${{ needs.close.outputs.operation }}
           CHANGED: ${{ needs.close.outputs.changed }}
         shell: >-
@@ -389,7 +410,63 @@ jobs:
         env:
           TARS_DEVENV_LOGGING: ${{ (inputs.debug || runner.debug == '1') && '--verbose' || '--quiet' }}
           GH_TOKEN: ${{ steps.token.outputs.token }}
+          TACT_FIXTURE_BASE: ${{ needs.prepare.outputs.base }}
+          TACT_FIXTURE_BRANCH: ${{ needs.prepare.outputs.branch }}
         shell: >-
           bash --noprofile --norc -e -o pipefail -c "exec devenv --no-tui shell \"$TARS_DEVENV_LOGGING\" -- bash
           --noprofile --norc -e -o pipefail \"$@\"" tars-devenv {0}
         run: tact ci update-lifecycle cleanup
+
+      - id: clean_up_fixture_fallback
+        name: Clean Up Fixture Without Devenv
+        if: always() && steps.token.outcome == 'success' && steps.cleanup.outcome != 'success'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          TACT_FIXTURE_BASE: ${{ needs.prepare.outputs.base }}
+          TACT_FIXTURE_BRANCH: ${{ needs.prepare.outputs.branch }}
+        run: |
+          base=${TACT_FIXTURE_BASE:-tact-update-base-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}
+          branch=${TACT_FIXTURE_BRANCH:-tact-update-pr-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}}
+          if [[ ! $base =~ ^tact-update-base-[0-9]+-[0-9]+$ || ! $branch =~ ^tact-update-pr-[0-9]+-[0-9]+$ ]]; then
+            echo "::error::Invalid fixture branch identity."
+            exit 1
+          fi
+          delete_ref() {
+            local name=$1
+            local attempt delay response status body
+            for attempt in 1 2 3 4 5; do
+              response=$(curl -sS -w '\n%{http_code}' \
+                -X DELETE \
+                -H "Accept: application/vnd.github+json" \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "X-GitHub-Api-Version: 2022-11-28" \
+                "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/git/refs/heads/${name}" || printf '\n000')
+              status=${response##*$'\n'}
+              body=${response%$'\n'*}
+              case "$status" in
+                204|404) return 0 ;;
+                422)
+                  if [[ $body == *"Reference does not exist"* ]]; then
+                    return 0
+                  fi
+                  echo "::error::Failed to delete refs/heads/${name} (HTTP 422): ${body}"
+                  return 1
+                  ;;
+                429|500|502|503|504|000)
+                  delay=$((2 ** attempt))
+                  sleep "$delay"
+                  ;;
+                *)
+                  echo "::error::Failed to delete refs/heads/${name} (HTTP ${status}): ${body}"
+                  return 1
+                  ;;
+              esac
+            done
+            echo "::error::Exhausted retries deleting refs/heads/${name} (HTTP ${status})."
+            return 1
+          }
+          failed=0
+          delete_ref "$branch" || failed=1
+          delete_ref "$base" || failed=1
+          exit "$failed"

@@ -1,8 +1,100 @@
 use anyhow::{Context, Result, ensure};
 use clap::Subcommand;
+use serde_json::Value;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::process::{Command, Stdio};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+const GITHUB_API_MAX_ATTEMPTS: u32 = 5;
+const DEFAULT_GITHUB_API_RETRY_DELAY_MS: u64 = 2_000;
+
+pub(crate) fn is_transient_github_error(stderr: &str) -> bool {
+    let lower = stderr.to_ascii_lowercase();
+    [
+        "http 500",
+        "http 502",
+        "http 503",
+        "http 504",
+        "http 429",
+        "service unavailable",
+        "bad gateway",
+        "gateway timeout",
+        "internal server error",
+        "too many requests",
+        "secondary rate limit",
+        "connection reset",
+        "connection refused",
+        "tls handshake timeout",
+        "i/o timeout",
+        "timed out",
+        "temporary failure",
+        "unexpected eof",
+        "eof",
+    ]
+    .iter()
+    .any(|needle| lower.contains(needle))
+}
+
+pub(crate) fn is_missing_ref_error(stderr: &str) -> bool {
+    let lower = stderr.to_ascii_lowercase();
+    lower.contains("http 404") || lower.contains("reference does not exist")
+}
+
+fn github_api_retry_delay_ms() -> u64 {
+    std::env::var("TACT_API_RETRY_DELAY_MS")
+        .ok()
+        .and_then(|value| value.parse::<u64>().ok())
+        .unwrap_or(DEFAULT_GITHUB_API_RETRY_DELAY_MS)
+}
+
+pub(crate) fn github_api(
+    repository: &str,
+    method: &str,
+    path: &str,
+    body: Option<Value>,
+) -> Result<Value> {
+    let payload = body.as_ref().map(serde_json::to_vec).transpose()?;
+    let endpoint = format!("repos/{repository}/{path}");
+    let endpoint = endpoint.trim_end_matches('/');
+    let base_delay_ms = github_api_retry_delay_ms();
+
+    for attempt in 1..=GITHUB_API_MAX_ATTEMPTS {
+        let mut command = Command::new("gh");
+        command.args(["api", "--method", method, endpoint]);
+        if payload.is_some() {
+            command.args(["--input", "-"]);
+        }
+        let mut child = command
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        if let Some(bytes) = &payload {
+            child.stdin.take().context("API stdin")?.write_all(bytes)?;
+        }
+        let output = child.wait_with_output()?;
+        if output.status.success() {
+            if output.stdout.is_empty() {
+                return Ok(Value::Null);
+            }
+            return Ok(serde_json::from_slice(&output.stdout)?);
+        }
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        if attempt < GITHUB_API_MAX_ATTEMPTS && is_transient_github_error(&stderr) {
+            let delay_ms = base_delay_ms.saturating_mul(1u64 << (attempt - 1));
+            eprintln!(
+                "retrying GitHub {method} {path} after transient failure (attempt {attempt}/{GITHUB_API_MAX_ATTEMPTS}): {}",
+                stderr.trim()
+            );
+            std::thread::sleep(Duration::from_millis(delay_ms));
+            continue;
+        }
+        anyhow::bail!("GitHub {method} {path}: {stderr}");
+    }
+    unreachable!("retry loop always returns or bails")
+}
 
 #[derive(Subcommand)]
 pub(crate) enum Task {

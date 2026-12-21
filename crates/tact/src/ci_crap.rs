@@ -1,43 +1,10 @@
+use crate::ci::{github_api, is_missing_ref_error};
 use anyhow::{Context, Result, ensure};
 use serde_json::{Value, json};
-use std::{
-    collections::BTreeSet,
-    env, fs,
-    io::Write,
-    path::Path,
-    process::{Command, Stdio},
-};
+use std::{collections::BTreeSet, env, fs, path::Path, process::Command};
 
 fn api(repo: &str, path: &str, method: &str, body: Option<Value>) -> Result<Value> {
-    let mut command = Command::new("gh");
-    let endpoint = format!("repos/{repo}/{path}");
-    command.args(["api", "--method", method, endpoint.trim_end_matches('/')]);
-    if body.is_some() {
-        command.args(["--input", "-"]);
-    }
-    command
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
-    let mut child = command.spawn()?;
-    if let Some(body) = body {
-        child
-            .stdin
-            .take()
-            .context("API input")?
-            .write_all(&serde_json::to_vec(&body)?)?;
-    }
-    let output = child.wait_with_output()?;
-    ensure!(
-        output.status.success(),
-        "GitHub fixture API {method} {path}: {}",
-        String::from_utf8_lossy(&output.stderr)
-    );
-    if output.stdout.is_empty() {
-        Ok(Value::Null)
-    } else {
-        Ok(serde_json::from_slice(&output.stdout)?)
-    }
+    github_api(repo, method, path, body)
 }
 
 fn tree_files(repo: &str, tree_sha: &str) -> Result<BTreeSet<String>> {
@@ -243,8 +210,25 @@ pub(crate) fn run(root: &Path) -> Result<()> {
         );
         Ok(())
     })();
+    let mut cleanup_errors = Vec::new();
     for branch in [&records_branch, &baseline_branch] {
-        let _ = api(&repo, &format!("git/refs/heads/{branch}"), "DELETE", None);
+        if let Err(err) = api(&repo, &format!("git/refs/heads/{branch}"), "DELETE", None)
+            && !is_missing_ref_error(&err.to_string())
+        {
+            cleanup_errors.push(format!("delete {branch}: {err}"));
+        }
+    }
+    if result.is_ok() && !cleanup_errors.is_empty() {
+        anyhow::bail!(
+            "CRAP lifecycle cleanup failed: {}",
+            cleanup_errors.join("; ")
+        );
+    }
+    if !cleanup_errors.is_empty() {
+        eprintln!(
+            "CRAP lifecycle cleanup also failed: {}",
+            cleanup_errors.join("; ")
+        );
     }
     result
 }
