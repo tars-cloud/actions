@@ -171,9 +171,9 @@ checksum = "175812e0be2bccb6abe50bb8d566126198344f707e304f45c648fd8f2cc0365e"
 
 [[package]]
 name = "cargo-crap"
-version = "0.11.0"
+version = "0.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2295e38be4c8f83da29e1119bdb1848b54fa4c0244269281fa22c5e5ab0a5f56"
+checksum = "50f8a3a0594b2272f3db3aefc2e20e868024f95ec0ee434486c9516074f60edc"
 dependencies = [
  "anyhow",
  "cargo-crap-core",
@@ -192,9 +192,9 @@ dependencies = [
 
 [[package]]
 name = "cargo-crap-core"
-version = "0.3.0"
+version = "0.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "96d5b9bc15f652b935d26e891a4a90c2decad80e9a188ebef9bdd0f6f6128b19"
+checksum = "6a37aef2aba8addfb3019786d96753e27c5491917d40448bdac91195c1064c9d"
 dependencies = [
  "anyhow",
  "comfy-table",
