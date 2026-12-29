@@ -6528,15 +6528,6 @@
       ]
     },
     {
-      "coverage": 100.0,
-      "crap": 1.0,
-      "crate": "tact",
-      "cyclomatic": 1.0,
-      "file": "crates/tact/src/integration/mod.rs",
-      "function": "command_env",
-      "line": 83
-    },
-    {
       "coverage": 0.0,
       "crap": 6.0,
       "crate": "tact",
@@ -7111,5 +7102,5 @@
       ]
     }
   ],
-  "version": "0.11.0"
+  "version": "0.13.0"
 }
