@@ -166,6 +166,74 @@ fn backend(f: &Fixture) -> Result<()> {
         &json!({}),
         "disabled caching needs no credentials",
     )?;
+    for config in [
+        json!({"tools":"cargo", "s3-enabled":"false"}),
+        json!({"tools":"cargo", "s3-enabled":"false", "s3-bucket":"partial"}),
+        json!({"tools":"cargo", "s3-enabled":"false", "s3-endpoint":"https://cache.example.invalid", "s3-bucket":"fixture", "s3-region":"us-east-1", "s3-access-key":"fixture-key", "s3-secret-key":"fixture-secret"}),
+    ] {
+        let skipped = f.plan(config, json!({"runner":"self-hosted"}), json!({}))?;
+        same(
+            &skipped["backend"],
+            &json!("none"),
+            "s3-enabled=false selects none backend on trusted self-hosted",
+        )?;
+        same(
+            &skipped["tools"],
+            &json!(["cargo"]),
+            "s3-enabled=false retains selected tools",
+        )?;
+        same(
+            &skipped["caches"],
+            &json!({}),
+            "s3-enabled=false skips archive restore and save",
+        )?;
+        ensure!(
+            skipped["exports"]["CARGO_HOME"].is_string(),
+            "s3-enabled=false still exports local cache paths"
+        );
+    }
+    same(
+        &f.plan(
+            json!({"tools":"cargo", "s3-enabled":"false"}),
+            json!({"runner":"github-hosted"}),
+            json!({}),
+        )?["backend"],
+        &json!("github"),
+        "hosted ignores s3-enabled=false",
+    )?;
+    let hosted_with_s3_disabled = f.plan(
+        json!({"tools":"cargo", "s3-enabled":"false"}),
+        json!({"runner":"github-hosted"}),
+        json!({}),
+    )?;
+    ensure!(
+        hosted_with_s3_disabled["caches"]["cargo"].is_object(),
+        "hosted keeps caching when s3-enabled=false"
+    );
+    let mut empty_enabled = s3();
+    merge(
+        &mut empty_enabled,
+        json!({"tools":"cargo", "s3-enabled":""}),
+    );
+    same(
+        &f.plan(empty_enabled, json!({"runner":"self-hosted"}), json!({}))?["backend"],
+        &json!("s3"),
+        "empty s3-enabled defaults to true",
+    )?;
+    for invalid in ["FALSE", "yes", "0"] {
+        let error = f
+            .plan(
+                json!({"tools":"cargo", "s3-enabled":invalid}),
+                json!({"runner":"self-hosted"}),
+                json!({}),
+            )
+            .expect_err("invalid s3-enabled must fail")
+            .to_string();
+        ensure!(
+            error.contains("s3-enabled must be true or false."),
+            "invalid s3-enabled diagnostic: {error}"
+        );
+    }
     Ok(())
 }
 
@@ -238,6 +306,7 @@ fn assert_untrusted_configs(
     merge(&mut full, json!({"tools":"cargo"}));
     for config in [
         json!({"tools":"cargo"}),
+        json!({"tools":"cargo","s3-enabled":"false"}),
         json!({"tools":"cargo","s3-bucket":"unused"}),
         full,
     ] {

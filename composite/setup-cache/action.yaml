@@ -56,6 +56,9 @@ inputs:
   trivy-cache-path:
     description: Dedicated trivy cache directory override.
     default: ""
+  s3-enabled:
+    description: Enable S3 caching on trusted self-hosted runners; false skips archive restore and save.
+    default: "true"
   s3-endpoint:
     description: Explicit S3-compatible HTTP(S) endpoint.
     default: ""
@@ -82,7 +85,7 @@ outputs:
     description: Selected cache tools as JSON.
     value: ${{ steps.selection.outputs.tools }}
   backend:
-    description: Selected archive backend.
+    description: Selected archive backend (github, s3 or none).
     value: ${{ steps.selection.outputs.backend }}
   reasons:
     description: Selection explanations as JSON.

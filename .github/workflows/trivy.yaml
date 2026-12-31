@@ -418,6 +418,7 @@ jobs:
           flake-shell: ${{ inputs.flake-shell }}
           system: ${{ inputs.system || (inputs.runner-architecture == 'ARM64' && 'aarch64-linux') || '' }}
           tools: trivy
+          s3-enabled: ${{ vars.TARS_CLOUD_S3_ENABLED }}
           s3-endpoint: ${{ steps.checkout.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_ENDPOINT || '' }}
           s3-bucket: ${{ steps.checkout.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_BUCKET || '' }}
           s3-region: ${{ steps.checkout.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_REGION || '' }}

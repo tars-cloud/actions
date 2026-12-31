@@ -43,21 +43,26 @@ function policy(config, context) {
     context.eventName !== "pull_request_target" &&
     context.actor?.toLowerCase() !== "dependabot[bot]" &&
     context.prAuthor?.toLowerCase() !== "dependabot[bot]";
+  const s3Enabled = truth(config["s3-enabled"] || "true", "s3-enabled");
   const fields = ["s3-endpoint", "s3-bucket", "s3-region", "s3-access-key", "s3-secret-key"];
   let backend = "github";
   if (trusted && context.runner === "self-hosted") {
-    backend = "s3";
-    if (config.tools?.trim() !== "none") {
-      const missing = fields.filter((key) => !config[key]);
-      if (missing.length)
-        throw new Error(
-          `Self-hosted caches require S3 configuration (TARS_CLOUD_S3_* variables and secrets); supply: ${missing.join(", ")}.`,
-        );
-      const endpoint = new URL(config["s3-endpoint"]);
-      if (!["https:", "http:"].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
-        throw new Error("s3-endpoint must be an HTTP(S) endpoint without embedded credentials.");
+    if (!s3Enabled) {
+      backend = "none";
+    } else {
+      backend = "s3";
+      if (config.tools?.trim() !== "none") {
+        const missing = fields.filter((key) => !config[key]);
+        if (missing.length)
+          throw new Error(
+            `Self-hosted caches require S3 configuration (TARS_CLOUD_S3_* variables and secrets); supply: ${missing.join(", ")}.`,
+          );
+        const endpoint = new URL(config["s3-endpoint"]);
+        if (!["https:", "http:"].includes(endpoint.protocol) || endpoint.username || endpoint.password) {
+          throw new Error("s3-endpoint must be an HTTP(S) endpoint without embedded credentials.");
+        }
+        truth(config["s3-force-path-style"] || "true", "s3-force-path-style");
       }
-      truth(config["s3-force-path-style"] || "true", "s3-force-path-style");
     }
   }
   return { backend, fork, trusted };
@@ -230,39 +235,43 @@ function cachePlan(config, context, env = process.env, now = new Date()) {
     trivy: /^trivy\.ya?ml$/,
   };
   const caches = {};
-  for (const tool of selected) {
-    const relevant = files.filter((name) => (tool === "trivy" ? trivyConfig(name) : patterns[tool].test(base(name))));
-    const build =
-      tool === "cargo-target"
-        ? digest(
-            JSON.stringify([
-              fingerprint(files.filter((name) => /^(rust-toolchain(\.toml)?|config(\.toml)?)$/.test(base(name)))),
-              fingerprint([
-                ...required.filter((name) => name.endsWith(".nix") || name.endsWith(".yaml")),
-                ...files.filter((name) => name.endsWith(".nix") || base(name) === "devenv.yaml"),
+  if (selection.backend === "none") {
+    reasons.push("S3 caching disabled (s3-enabled=false); skipping archive restore and save on self-hosted runner.");
+  } else {
+    for (const tool of selected) {
+      const relevant = files.filter((name) => (tool === "trivy" ? trivyConfig(name) : patterns[tool].test(base(name))));
+      const build =
+        tool === "cargo-target"
+          ? digest(
+              JSON.stringify([
+                fingerprint(files.filter((name) => /^(rust-toolchain(\.toml)?|config(\.toml)?)$/.test(base(name)))),
+                fingerprint([
+                  ...required.filter((name) => name.endsWith(".nix") || name.endsWith(".yaml")),
+                  ...files.filter((name) => name.endsWith(".nix") || base(name) === "devenv.yaml"),
+                ]),
+                config["cargo-environment-key"] || "",
+                system,
+                config["cargo-build-variant"] || "",
+                config["cargo-build-target"] || env.CARGO_BUILD_TARGET || "",
+                env.RUSTFLAGS || "",
+                env.CARGO_ENCODED_RUSTFLAGS || "",
               ]),
-              config["cargo-environment-key"] || "",
-              system,
-              config["cargo-build-variant"] || "",
-              config["cargo-build-target"] || env.CARGO_BUILD_TARGET || "",
-              env.RUSTFLAGS || "",
-              env.CARGO_ENCODED_RUSTFLAGS || "",
-            ]),
-          )
-        : "downloads";
-    const suffix = `${build}-`;
-    const current = `${scopePrefix(tool, scope)}-${suffix}`;
-    const fallback = `${scopePrefix(tool, defaultScope)}-${suffix}`;
-    const content =
-      tool === "trivy" ? `${fingerprint(relevant)}-${now.toISOString().slice(0, 10)}` : fingerprint(relevant);
-    caches[tool] = {
-      path: paths[tool].map(archivePath).join("\n"),
-      key: `${current}${content}`,
-      restore: [...new Set([current, fallback])].join("\n"),
-    };
-    reasons.push(
-      `${tool}: ${automatic ? "detected project metadata" : "explicit tool selection"}; ${selection.backend} storage.`,
-    );
+            )
+          : "downloads";
+      const suffix = `${build}-`;
+      const current = `${scopePrefix(tool, scope)}-${suffix}`;
+      const fallback = `${scopePrefix(tool, defaultScope)}-${suffix}`;
+      const content =
+        tool === "trivy" ? `${fingerprint(relevant)}-${now.toISOString().slice(0, 10)}` : fingerprint(relevant);
+      caches[tool] = {
+        path: paths[tool].map(archivePath).join("\n"),
+        key: `${current}${content}`,
+        restore: [...new Set([current, fallback])].join("\n"),
+      };
+      reasons.push(
+        `${tool}: ${automatic ? "detected project metadata" : "explicit tool selection"}; ${selection.backend} storage.`,
+      );
+    }
   }
   const exports = {};
   for (const tool of selected) {

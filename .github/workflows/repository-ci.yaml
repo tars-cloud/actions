@@ -525,6 +525,7 @@ jobs:
         uses: ./.tars/scratch/consumer-action
         with:
           system: ${{ matrix.architecture == 'ARM64' && 'aarch64-linux' || 'x86_64-linux' }}
+          s3-enabled: ${{ vars.TARS_CLOUD_S3_ENABLED }}
           s3-endpoint: ${{ vars.TARS_CLOUD_S3_ENDPOINT }}
           s3-bucket: ${{ vars.TARS_CLOUD_S3_BUCKET }}
           s3-region: ${{ vars.TARS_CLOUD_S3_REGION }}
@@ -540,8 +541,8 @@ jobs:
           EXPECTED_BACKEND:
             ${{ runner.environment == 'self-hosted' && github.event_name != 'pull_request_target' && github.actor !=
             'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login !=
-            'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)) && 's3' ||
-            'github' }}
+            'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)) &&
+            (vars.TARS_CLOUD_S3_ENABLED == 'false' && 'none' || 's3') || 'github' }}
           TOOLS: ${{ steps.run_remote_consumer.outputs.tools }}
           NESTED_RESULT: ${{ fromJSON(steps.run_remote_consumer.outputs.result || '{}').nested }}
           MEASURED_SYSTEM: ${{ fromJSON(steps.run_remote_consumer.outputs.result || '{}').system }}
@@ -650,6 +651,7 @@ jobs:
           system: ${{ matrix.architecture == 'ARM64' && 'aarch64-linux' || 'x86_64-linux' }}
           tools: cargo
           cargo-target: "true"
+          s3-enabled: ${{ vars.TARS_CLOUD_S3_ENABLED }}
           s3-endpoint: ${{ vars.TARS_CLOUD_S3_ENDPOINT }}
           s3-bucket: ${{ vars.TARS_CLOUD_S3_BUCKET }}
           s3-region: ${{ vars.TARS_CLOUD_S3_REGION }}
@@ -833,6 +835,7 @@ jobs:
         uses: ./composite/setup-cache
         with:
           debug: ${{ inputs.debug || false }}
+          s3-enabled: ${{ vars.TARS_CLOUD_S3_ENABLED }}
           s3-endpoint: ${{ vars.TARS_CLOUD_S3_ENDPOINT }}
           s3-bucket: ${{ vars.TARS_CLOUD_S3_BUCKET }}
           s3-region: ${{ vars.TARS_CLOUD_S3_REGION }}
@@ -969,6 +972,7 @@ jobs:
         uses: ./composite/setup-cache
         with:
           debug: ${{ inputs.debug || false }}
+          s3-enabled: ${{ vars.TARS_CLOUD_S3_ENABLED }}
           s3-endpoint: ${{ vars.TARS_CLOUD_S3_ENDPOINT }}
           s3-bucket: ${{ vars.TARS_CLOUD_S3_BUCKET }}
           s3-region: ${{ vars.TARS_CLOUD_S3_REGION }}
@@ -998,8 +1002,8 @@ jobs:
           EXPECTED_BACKEND:
             ${{ runner.environment == 'self-hosted' && github.event_name != 'pull_request_target' && github.actor !=
             'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login !=
-            'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)) && 's3' ||
-            'github' }}
+            'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)) &&
+            (vars.TARS_CLOUD_S3_ENABLED == 'false' && 'none' || 's3') || 'github' }}
           CARGO: ${{ steps.restore_cache.outputs.cargo-hit }}
           CARGO_STATUS: ${{ steps.restore_cache.outputs.cargo-status }}
           CARGO_TARGET: ${{ steps.restore_cache.outputs.cargo-target-hit }}
@@ -1088,6 +1092,7 @@ jobs:
         uses: ./composite/setup-cache
         with:
           debug: ${{ inputs.debug || false }}
+          s3-enabled: ${{ vars.TARS_CLOUD_S3_ENABLED }}
           s3-endpoint: ${{ vars.TARS_CLOUD_S3_ENDPOINT }}
           s3-bucket: ${{ vars.TARS_CLOUD_S3_BUCKET }}
           s3-region: ${{ vars.TARS_CLOUD_S3_REGION }}
@@ -1117,8 +1122,8 @@ jobs:
           EXPECTED_BACKEND:
             ${{ runner.environment == 'self-hosted' && github.event_name != 'pull_request_target' && github.actor !=
             'dependabot[bot]' && (github.event_name != 'pull_request' || (github.event.pull_request.user.login !=
-            'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)) && 's3' ||
-            'github' }}
+            'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository)) &&
+            (vars.TARS_CLOUD_S3_ENABLED == 'false' && 'none' || 's3') || 'github' }}
           CARGO: ${{ steps.restore_cache.outputs.cargo-hit }}
           CARGO_STATUS: ${{ steps.restore_cache.outputs.cargo-status }}
           CARGO_TARGET: ${{ steps.restore_cache.outputs.cargo-target-hit }}
@@ -1133,10 +1138,15 @@ jobs:
           TRIVY_STATUS: ${{ steps.restore_cache.outputs.trivy-status }}
         run: |-
           test "$BACKEND" = "$EXPECTED_BACKEND"
-          tact ci verify-hits --backend "$BACKEND" --expected true
+          if [[ $BACKEND == none ]]; then
+            tact ci verify-hits --backend "$BACKEND" --expected false
+          else
+            tact ci verify-hits --backend "$BACKEND" --expected true
+          fi
 
       - id: verify_cache
         name: Verify Previous Job Post-Save
+        if: steps.restore_cache.outputs.backend != 'none'
         run: tact ci verify-cache
 
     needs:

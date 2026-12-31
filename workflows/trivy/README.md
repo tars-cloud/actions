@@ -124,9 +124,9 @@ All workflows support the [common setup inputs](../../docs/setup.md): self-hoste
 Only Trivy caches are selected, using setup-cache's existing keys and success-only post-job saves.
 Failed scans do not save cache archives.
 GitHub-hosted runners use GitHub storage.
-Trusted self-hosted runs require complete S3 configuration; missing or partial configuration fails clearly.
+Trusted self-hosted runs require complete S3 configuration unless `TARS_CLOUD_S3_ENABLED` is `false`; missing or partial configuration fails clearly.
 
-Set `TARS_CLOUD_S3_ENDPOINT`, `TARS_CLOUD_S3_BUCKET` and `TARS_CLOUD_S3_REGION` as repository or organisation variables (read automatically from `vars.*`).
+Set `TARS_CLOUD_S3_ENDPOINT`, `TARS_CLOUD_S3_BUCKET`, `TARS_CLOUD_S3_REGION` and optional `TARS_CLOUD_S3_ENABLED` as repository or organisation variables (read automatically from `vars.*`).
 Pass the S3 credential secrets through the caller's job `secrets` mapping when using self-hosted runners:
 
 ```yaml
