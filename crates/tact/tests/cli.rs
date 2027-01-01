@@ -669,6 +669,47 @@ fn ci_cache_hits_require_the_requested_backend_and_every_archive() {
 }
 
 #[test]
+fn ci_cache_hits_accept_empty_outputs_when_backend_is_none() {
+    let root = fixture(case());
+    let invoke = |expected: &str, trivy: &str, status: &str| {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_tact"));
+        command
+            .arg("--root")
+            .arg(root.path())
+            .args([
+                "ci",
+                "verify-hits",
+                "--backend",
+                "none",
+                "--expected",
+                expected,
+            ])
+            .env("BACKEND", "none");
+        for name in ["CARGO", "CARGO_TARGET", "UV", "PIP", "BUN"] {
+            command.env(name, "").env(format!("{name}_STATUS"), "");
+        }
+        command
+            .env("TRIVY", trivy)
+            .env("TRIVY_STATUS", status)
+            .output()
+            .unwrap()
+    };
+    success(&invoke("false", "", ""));
+    failure(
+        &invoke("true", "", ""),
+        "none cache backend cannot expect cache hits",
+    );
+    failure(
+        &invoke("false", "false", ""),
+        "TRIVY: expected empty hit when backend=none",
+    );
+    failure(
+        &invoke("false", "", "skipped"),
+        "TRIVY: expected empty restore status when backend=none",
+    );
+}
+
+#[test]
 fn ci_cache_hits_allow_trivy_fallback_only_after_utc_midnight_rollover() {
     let root = fixture(case());
     let trivy_dir = root.path().join("TRIVY_CACHE_DIR");

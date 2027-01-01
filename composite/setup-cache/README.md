@@ -12,6 +12,7 @@ revision, but never installs devenv, enters a project shell or runs package mana
   name: Set Up Language Caches
   uses: tars-cloud/actions/composite/setup-cache@v5
   with:
+    s3-enabled: ${{ vars.TARS_CLOUD_S3_ENABLED }}
     s3-endpoint: ${{ vars.TARS_CLOUD_S3_ENDPOINT }}
     s3-bucket: ${{ vars.TARS_CLOUD_S3_BUCKET }}
     s3-region: ${{ vars.TARS_CLOUD_S3_REGION }}
@@ -136,11 +137,12 @@ Consumers must withhold private S3 credentials from untrusted jobs.
 
 For trusted jobs, `runner.environment` selects the backend:
 
-- Self-hosted: S3-compatible storage through RunsOn cache; all required S3 inputs must be supplied.
-- GitHub-hosted: official GitHub cache storage, ignoring S3 inputs.
+- Self-hosted: S3-compatible storage through RunsOn cache when `s3-enabled` is `true` (default or empty); all required S3 inputs must be supplied.
+  Setting `s3-enabled` to `false` selects `backend: none`, skips archive restore and post-job save without requiring S3 inputs or falling back to GitHub storage, and still exports local cache directory variables.
+- GitHub-hosted: official GitHub cache storage, ignoring S3 inputs and `s3-enabled`.
 
-Trusted self-hosted jobs with missing S3 configuration fail before restoration instead of silently using GitHub storage.
-Explicit `tools: none` disables archive transport and does not require S3 credentials.
+Trusted self-hosted jobs with S3 enabled and missing S3 configuration fail before restoration instead of silently using GitHub storage.
+Explicit `tools: none` or `s3-enabled: false` disables archive transport without requiring S3 credentials.
 The untrusted-run policy above continues to withhold private storage credentials.
 
 Required S3 inputs are `s3-endpoint`, `s3-bucket`, `s3-region`, `s3-access-key` and `s3-secret-key`. There is no
@@ -206,7 +208,7 @@ intercept hidden caches inside third-party setup actions.
 ## Outputs
 
 - `tools`: JSON array of selected cache names (`cargo`, `cargo-target`, `uv`, `pip`, `bun`, `trivy`).
-- `backend`: `github` or `s3`.
+- `backend`: `github`, `s3`, or `none`.
 - `reasons`: JSON array of detection/override explanations.
 - `cargo-hit`, `cargo-target-hit`, `uv-hit`, `pip-hit`, `bun-hit`, `trivy-hit`: `true` only for an exact key match;
   `false` for a miss/fallback, empty for an inactive tool.

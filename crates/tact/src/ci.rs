@@ -124,7 +124,7 @@ pub(crate) enum Task {
     VerifyHits {
         #[arg(long,action=clap::ArgAction::Set)]
         expected: bool,
-        #[arg(long, default_value = "github", value_parser = ["github", "s3"])]
+        #[arg(long, default_value = "github", value_parser = ["github", "s3", "none"])]
         backend: String,
     },
 }
@@ -302,6 +302,22 @@ fn verify_hits(expected: bool, backend: &str) -> Result<()> {
         env("BACKEND")? == backend,
         "expected {backend} cache backend"
     );
+    if backend == "none" {
+        ensure!(!expected, "none cache backend cannot expect cache hits");
+        for name in ["CARGO", "CARGO_TARGET", "UV", "PIP", "BUN", "TRIVY"] {
+            let hit = env(name)?;
+            let status = env(&format!("{name}_STATUS"))?;
+            ensure!(
+                hit.is_empty(),
+                "{name}: expected empty hit when backend=none"
+            );
+            ensure!(
+                status.is_empty(),
+                "{name}: expected empty restore status when backend=none"
+            );
+        }
+        return Ok(());
+    }
     for name in ["CARGO", "CARGO_TARGET", "UV", "PIP", "BUN", "TRIVY"] {
         let hit = env(name)?;
         let status = env(&format!("{name}_STATUS"))?;
@@ -351,8 +367,10 @@ fn consumer_action(repository: &str, revision: &str) -> Result<serde_json::Value
     cache["tools"] = json!("trivy");
     cache["trivy-cache-path"] = json!(".cache/trivy");
     let mut inputs = json!({
-        "system": {"description": "Requested consumer execution system", "default": ""}
+        "system": {"description": "Requested consumer execution system", "default": ""},
+        "s3-enabled": {"description": "Enable S3 caching on trusted self-hosted runners", "default": "true"}
     });
+    cache["s3-enabled"] = json!("${{ inputs.s3-enabled }}");
     for name in [
         "s3-endpoint",
         "s3-bucket",

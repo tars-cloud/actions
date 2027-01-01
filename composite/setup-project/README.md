@@ -10,8 +10,8 @@ Checkout inputs are `ref`, `fetch-depth`, `lfs` and `submodules` (`false`, `true
 Git credentials are not retained after checkout.
 Environment inputs match [setup-devenv](../setup-devenv/README.md), including `type`, `working-directory`, `flake-shell`, `system`, `devenv-installable` and `warmup`.
 Cache inputs match [setup-cache](../setup-cache/README.md), including `tools`, exclusions, compiled Cargo cache discriminators and optional S3 credentials.
-Trusted self-hosted runs require complete S3 configuration when archives are enabled.
-Use `tools: none` to disable archives without S3 credentials.
+Trusted self-hosted runs require complete S3 configuration when archives and S3 caching are enabled.
+Use `s3-enabled: false` (or `TARS_CLOUD_S3_ENABLED=false` through reusable workflows) to skip self-hosted archive restore and save without S3 credentials, or `tools: none` to disable archives on all runners.
 
 `secretspec-profile` selects a profile before environment evaluation and subsequent commands.
 Empty retains the project's configured profile.

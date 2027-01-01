@@ -356,6 +356,7 @@ jobs:
           cargo-build-target: ${{ inputs.cargo-build-target }}
           cargo-build-variant: ${{ inputs.cargo-build-variant }}
           cargo-environment-key: ${{ inputs.cargo-environment-key }}
+          s3-enabled: ${{ vars.TARS_CLOUD_S3_ENABLED }}
           s3-endpoint: ${{ vars.TARS_CLOUD_S3_ENDPOINT }}
           s3-bucket: ${{ vars.TARS_CLOUD_S3_BUCKET }}
           s3-region: ${{ vars.TARS_CLOUD_S3_REGION }}

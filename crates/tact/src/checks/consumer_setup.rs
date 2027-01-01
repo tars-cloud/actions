@@ -188,6 +188,10 @@ pub(super) fn contracts(root: &Path) -> Result<()> {
             && steps[3]["uses"] == "$/composite/setup-devenv",
         "setup must compose checkout, cache and environment at the selected revision"
     );
+    ensure!(
+        steps[2]["with"]["s3-enabled"] == "${{ inputs.s3-enabled }}",
+        "setup-project must forward s3-enabled to setup-cache"
+    );
     for key in [
         "s3-endpoint",
         "s3-bucket",

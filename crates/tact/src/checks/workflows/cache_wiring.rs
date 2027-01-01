@@ -32,6 +32,7 @@ pub(super) fn run(root: &Path) -> Result<()> {
             "S3_ACCESS_KEY",
             "S3_SECRET_ACCESS_KEY",
             "S3_SESSION_TOKEN",
+            "TARS_CLOUD_S3_ENABLED",
             "TARS_CLOUD_S3_ENDPOINT",
             "TARS_CLOUD_S3_BUCKET",
             "TARS_CLOUD_S3_REGION",
@@ -66,7 +67,18 @@ pub(super) fn run(root: &Path) -> Result<()> {
     ] {
         check_restore(root, name, job, checkout, cache_step, environment)?;
     }
+    check_devenv_ci_s3_enabled(root)?;
     check_cache_plan_context(root)
+}
+
+fn check_devenv_ci_s3_enabled(root: &Path) -> Result<()> {
+    let workflow = super::load(root, ".github/workflows/devenv-ci.yaml")?;
+    let setup = super::step(&workflow, "ci", "set_up_project")?;
+    ensure!(
+        setup["with"]["s3-enabled"] == "${{ vars.TARS_CLOUD_S3_ENABLED }}",
+        "devenv-ci must forward vars.TARS_CLOUD_S3_ENABLED to s3-enabled"
+    );
+    Ok(())
 }
 
 fn check_cache_plan_context(root: &Path) -> Result<()> {
@@ -115,6 +127,10 @@ fn check_restore(
         "{name} must restore archives before building the environment"
     );
     let cache = steps.iter().find(|step| step["id"] == cache_step).unwrap();
+    ensure!(
+        cache["with"]["s3-enabled"] == "${{ vars.TARS_CLOUD_S3_ENABLED }}",
+        "{name} must forward vars.TARS_CLOUD_S3_ENABLED to s3-enabled"
+    );
     for (input, source) in [
         ("s3-endpoint", "vars.TARS_CLOUD_S3_ENDPOINT"),
         ("s3-bucket", "vars.TARS_CLOUD_S3_BUCKET"),

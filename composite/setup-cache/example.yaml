@@ -78,6 +78,7 @@ jobs:
         uses: "tars-cloud/actions/composite/setup-cache@v5"
         with:
           cargo-target: "true"
+          s3-enabled: "${{ vars.TARS_CLOUD_S3_ENABLED }}"
           s3-endpoint: "${{ vars.TARS_CLOUD_S3_ENDPOINT }}"
           s3-bucket: "${{ vars.TARS_CLOUD_S3_BUCKET }}"
           s3-region: "${{ vars.TARS_CLOUD_S3_REGION }}"

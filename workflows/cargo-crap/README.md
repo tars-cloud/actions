@@ -254,8 +254,8 @@ Cleanup does not run in comment or baseline-recording jobs and cannot guarantee 
 
 The selected devenv or flake jobs restore detected language dependency caches before preparing the environment.
 GitHub-hosted runners use GitHub cache storage.
-Trusted self-hosted runs require S3 configuration; missing configuration fails instead of falling back to GitHub storage.
-Set `TARS_CLOUD_S3_ENDPOINT`, `TARS_CLOUD_S3_BUCKET` and `TARS_CLOUD_S3_REGION` as repository or organisation variables (read automatically from `vars.*`).
+Trusted self-hosted runs require S3 configuration unless `TARS_CLOUD_S3_ENABLED` is `false`; missing configuration fails instead of falling back to GitHub storage.
+Set `TARS_CLOUD_S3_ENDPOINT`, `TARS_CLOUD_S3_BUCKET`, `TARS_CLOUD_S3_REGION` and optional `TARS_CLOUD_S3_ENABLED` as repository or organisation variables (read automatically from `vars.*`).
 Pass `TARS_CLOUD_S3_ACCESS_KEY` and `TARS_CLOUD_S3_SECRET_ACCESS_KEY` as workflow secrets, with optional `TARS_CLOUD_S3_SESSION_TOKEN`.
 Callers may use `secrets: inherit` when these names are available.
 Fork PRs use GitHub storage without receiving S3 credentials.

@@ -152,6 +152,9 @@ On trusted self-hosted runners, optional S3 cache configuration is split into Ac
 
 Configure these under Settings, Secrets and variables, Actions, Variables (automatically inherited by reusable workflows):
 
+- `TARS_CLOUD_S3_ENABLED`: optional `true` or `false` toggle (case-sensitive; unset or empty defaults to `true`).
+  Set to `false` to skip S3 archive restore and save on trusted self-hosted runners without falling back to GitHub cache storage or requiring S3 credentials.
+  Local cache directory environment variables remain exported so tools continue to work cold.
 - `TARS_CLOUD_S3_ENDPOINT`: S3-compatible endpoint URL.
 - `TARS_CLOUD_S3_BUCKET`: target bucket name.
 - `TARS_CLOUD_S3_REGION`: bucket region.

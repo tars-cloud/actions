@@ -345,6 +345,7 @@ jobs:
           working-directory: ${{ inputs.working-directory }}
           flake-shell: ${{ inputs.flake-shell }}
           tools: cargo
+          s3-enabled: ${{ vars.TARS_CLOUD_S3_ENABLED }}
           s3-endpoint: ${{ steps.check_out_repository.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_ENDPOINT || '' }}
           s3-bucket: ${{ steps.check_out_repository.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_BUCKET || '' }}
           s3-region: ${{ steps.check_out_repository.outputs.trusted == 'true' && vars.TARS_CLOUD_S3_REGION || '' }}

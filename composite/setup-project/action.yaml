@@ -86,6 +86,9 @@ inputs:
   trivy-cache-path:
     description: Dedicated trivy cache directory override.
     default: ""
+  s3-enabled:
+    description: Enable S3 caching on trusted self-hosted runners; false skips archive restore and save.
+    default: "true"
   s3-endpoint:
     description: Explicit S3-compatible HTTP(S) endpoint.
     default: ""
@@ -179,6 +182,7 @@ runs:
         pip-cache-path: ${{ inputs.pip-cache-path }}
         bun-cache-path: ${{ inputs.bun-cache-path }}
         trivy-cache-path: ${{ inputs.trivy-cache-path }}
+        s3-enabled: ${{ inputs.s3-enabled }}
         s3-endpoint: ${{ steps.check_out_project.outputs.trusted == 'true' && inputs.s3-endpoint || '' }}
         s3-bucket: ${{ steps.check_out_project.outputs.trusted == 'true' && inputs.s3-bucket || '' }}
         s3-region: ${{ steps.check_out_project.outputs.trusted == 'true' && inputs.s3-region || '' }}
