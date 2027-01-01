@@ -2,7 +2,30 @@
 
 # Changelog
 
-## [v5.0.0](https://github.com/tars-cloud/actions/compare/v4.2.0...fb9130f18ccf8afb1f4bafac57fe7fae27683baa) (2026-12-21)
+## [v5.1.0](https://github.com/tars-cloud/actions/compare/v5.0.0...17095d00036b02aebade946930f27c970b42bdc2) (2027-01-01)
+
+### Features
+
+- **cache:** make self-hosted S3 caching optional (#347)
+  ([17095d0](https://github.com/tars-cloud/actions/commit/17095d00036b02aebade946930f27c970b42bdc2)),
+  closes [#347](https://github.com/tars-cloud/actions/issues/347)
+
+### Dependencies
+
+- **deps:** bump actions/create-github-app-token (#344)
+  ([225ad25](https://github.com/tars-cloud/actions/commit/225ad25bd7b8082bc90564562c766ba3f998b962)),
+  closes [#344](https://github.com/tars-cloud/actions/issues/344)
+- **deps:** bump toml_edit (#343)
+  ([4a5ee57](https://github.com/tars-cloud/actions/commit/4a5ee572cb587fae1a08d996140a959f0169582d)),
+  closes [#343](https://github.com/tars-cloud/actions/issues/343)
+- **deps:** bump jsonschema from 0.66.1 to 0.67.0 (#342)
+  ([ace5ba5](https://github.com/tars-cloud/actions/commit/ace5ba52bfb73e3e6727d491e85372e74489ddce)),
+  closes [#342](https://github.com/tars-cloud/actions/issues/342)
+- **deps:** bump cargo-crap from 0.11.0 to 0.13.0 (#341)
+  ([b49c3d0](https://github.com/tars-cloud/actions/commit/b49c3d00da42ca17401c7236b40e6dfab30e1e86)),
+  closes [#341](https://github.com/tars-cloud/actions/issues/341)
+
+## [v5.0.0](https://github.com/tars-cloud/actions/compare/v4.2.0...v5.0.0) (2026-12-22)
 
 ### Features
 
